@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Date, Enum as SQLEnum
+from sqlalchemy import Column, ForeignKey, Integer, String, Date, Enum as SQLEnum
+from sqlalchemy.orm import relationship
 from app.db.database import Base
 from app.schemas.assignment import StatusEnum, PriorityEnum
 
@@ -12,3 +13,5 @@ class Assignment(Base):
     deadline = Column(Date)
     status = Column(SQLEnum(StatusEnum), default=StatusEnum.PENDING)
     priority = Column(SQLEnum(PriorityEnum), default=PriorityEnum.MEDIUM)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    owner = relationship("User", back_populates="assignments")
