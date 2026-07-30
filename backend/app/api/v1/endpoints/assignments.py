@@ -1,0 +1,48 @@
+from typing import List
+from fastapi import APIRouter, HTTPException, status, Depends
+from app.schemas import assignment as asg
+from sqlalchemy.orm import Session
+from app.db.database import get_db
+from app.models.assignment import Assignment
+
+router = APIRouter()
+
+@router.get("/", response_model=List[asg.AssignmentResponse])
+def read_root(db: Session = Depends(get_db)):
+    return db.query(Assignment).all()
+
+@router.get("/{assignment_id}", response_model=asg.AssignmentResponse)
+def read_assignment(assignment_id: int, db: Session = Depends(get_db)):
+    assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    return assignment
+
+@router.post("/", response_model=asg.AssignmentResponse, status_code=status.HTTP_201_CREATED)
+def create_assignment(assignment_in: asg.AssignmentCreate, db: Session = Depends(get_db)):
+    new_assignment = Assignment(**assignment_in.model_dump())
+    db.add(new_assignment)
+    db.commit()
+    db.refresh(new_assignment)
+    return new_assignment
+
+@router.patch("/{assignment_id}", response_model=asg.AssignmentResponse)
+def update_assignment(assignment_id: int, assignment_in: asg.AssignmentUpdate, db: Session = Depends(get_db)):
+    assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    
+    for key, value in assignment_in.model_dump(exclude_unset=True).items():
+        setattr(assignment, key, value)
+    
+    db.commit()
+    db.refresh(assignment)
+    return assignment
+
+@router.delete("/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_assignment(assignment_id: int, db: Session = Depends(get_db)):
+    assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    db.delete(assignment)
+    db.commit()
