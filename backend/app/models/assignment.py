@@ -15,3 +15,4 @@ class Assignment(Base):
     priority = Column(SQLEnum(PriorityEnum), default=PriorityEnum.MEDIUM)
     user_id = Column(Integer, ForeignKey("users.id"))
     owner = relationship("User", back_populates="assignments")
+    canvas_id = Column(Integer, nullable=True, index=True)
