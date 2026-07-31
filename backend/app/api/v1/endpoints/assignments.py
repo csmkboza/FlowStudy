@@ -6,6 +6,7 @@ from app.db.database import get_db
 from app.models.assignment import Assignment
 from app.api.deps import get_current_user
 from app.models.user import User
+from app.services.canvas_sync import fetch_canvas_assignments
 
 router = APIRouter()
 
@@ -48,3 +49,8 @@ def delete_assignment(assignment_id: int, db: Session = Depends(get_db), current
         raise HTTPException(status_code=404, detail="Assignment not found")
     db.delete(assignment)
     db.commit()
+
+@router.post("/sync-canvas", status_code=status.HTTP_200_OK)
+async def sync_canvas_assignments(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    await fetch_canvas_assignments(current_user, db)
+    return {"message": "Canvas assignments synced successfully"}

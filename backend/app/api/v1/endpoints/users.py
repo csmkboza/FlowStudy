@@ -4,6 +4,7 @@ from app.schemas import user as user_schema
 from app.models.user import User
 from app.core.security import get_password_hash
 from app.db.database import get_db
+from app.api.deps import get_current_user
 
 router = APIRouter()
 
@@ -18,3 +19,11 @@ def create_user(user_in: user_schema.UserCreate, db: Session = Depends(get_db)):
     db.refresh(new_user)
     
     return new_user
+
+@router.patch("/me/canvas-token", response_model=user_schema.UserResponse)
+def update_canvas_token(token_in: user_schema.UserUpdateToken, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    current_user.canvas_token = token_in.canvas_token
+    db.commit()
+    db.refresh(current_user)
+    
+    return current_user

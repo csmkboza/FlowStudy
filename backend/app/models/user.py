@@ -10,3 +10,6 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
     assignments = relationship("Assignment", back_populates="owner")
+    canvas_token = Column(String, nullable=True)
+    ms_access_token = Column(String, nullable=True)
+    ms_refresh_token = Column(String, nullable=True)

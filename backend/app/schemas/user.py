@@ -12,3 +12,6 @@ class UserResponse(UserBase):
 
     class Config:
         from_attributes = True
+
+class UserUpdateToken(BaseModel):
+    canvas_token: str
