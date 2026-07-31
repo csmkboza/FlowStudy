@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.schemas.assignment import StatusEnum
-from app.schemas.dashboard import DashboardSummary
+from app.schemas.dashboard import DashboardSummary, DashboardResponse
 from app.api.deps import get_current_user
 from app.models.user import User
 from app.models.assignment import Assignment
 from datetime import date, timedelta
+from app.services.microsoft_sync import fetch_calendar_events
 
 router = APIRouter()
 
@@ -40,3 +41,45 @@ def get_dashboard_summary(
         urgent_assignments=urgent_assignments,
         overdue_assignments=overdue_assignments
     )
+
+from app.services.ai_context import build_triage_prompt
+
+@router.get("/", response_model=DashboardResponse)
+async def get_dashboard_response(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    try:
+        calendar_events = await fetch_calendar_events(current_user, db)
+    except HTTPException:
+        calendar_events = []
+
+    active_assignments = db.query(Assignment).filter(
+        Assignment.user_id == current_user.id, 
+        Assignment.status != StatusEnum.COMPLETED.value
+    ).count()
+    
+    completed_assignments = db.query(Assignment).filter(
+        Assignment.user_id == current_user.id, 
+        Assignment.status == StatusEnum.COMPLETED.value
+    ).count()
+    
+    upcoming_deadlines = db.query(Assignment).filter(
+        Assignment.user_id == current_user.id,
+        Assignment.status != StatusEnum.COMPLETED.value,
+        Assignment.deadline >= date.today()
+    ).all()
+
+    response_data = DashboardResponse(
+        active_assignments=active_assignments,
+        completed_assignments=completed_assignments,
+        upcoming_deadlines=upcoming_deadlines,
+        calendar_events=calendar_events 
+    )
+
+    prompt = build_triage_prompt(response_data)
+    print("\n" + "="*20 + " AI PROMPT PREVIEW " + "="*20)
+    print(prompt)
+    print("="*60 + "\n")
+
+    return response_data
