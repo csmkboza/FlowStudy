@@ -10,6 +10,8 @@ from datetime import date, timedelta
 from app.services.microsoft_sync import fetch_calendar_events
 from app.services.ai_service import chat_with_ai, generate_study_plan
 from pydantic import BaseModel
+from app.models.database import ChatMessage
+from app.services.canvas_sync import fetch_canvas_assignments
 
 class ChatRequest(BaseModel):
     message: str
@@ -55,6 +57,8 @@ async def get_dashboard_response(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    await fetch_canvas_assignments(current_user, db)
+
     try:
         calendar_events = await fetch_calendar_events(current_user, db)
     except HTTPException:
@@ -85,14 +89,89 @@ async def get_dashboard_response(
     
     raw_prompt = build_triage_prompt(response_data)
     
-    ai_response = await generate_study_plan(raw_prompt)
+    last_message = db.query(ChatMessage).filter(
+        ChatMessage.user_id == current_user.id
+    ).order_by(ChatMessage.created_at.desc()).first()
+
+    needs_new_briefing = False
     
-    response_data.triage_prompt = ai_response
+    if not last_message:
+        needs_new_briefing = True
+    elif last_message.created_at.date() < date.today():
+        needs_new_briefing = True
+
+    if not needs_new_briefing:
+        response_data.triage_prompt = raw_prompt 
+    else:
+        ai_response = await generate_study_plan(raw_prompt)
+        response_data.triage_prompt = ai_response
+        
+        new_msg = ChatMessage(user_id=current_user.id, role="ai", content=ai_response)
+        db.add(new_msg)
+        db.commit()
     
     return response_data
 
 @router.post("/chat/")
-async def send_chat_message(request: ChatRequest):
-    ai_response = await chat_with_ai(request.message, request.context)
+async def send_chat_message(
+    request: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    recent_history = db.query(ChatMessage).filter(
+        ChatMessage.user_id == current_user.id
+    ).order_by(ChatMessage.created_at.desc()).limit(6).all()
+    
+    recent_history.reverse()
+    
+    transcript = f"CURRENT UNIVERSITY DATA:\n{request.context}\n\n"
+    transcript += "RECENT CONVERSATION HISTORY:\n"
+    
+    for msg in recent_history:
+        transcript += f"{msg.role.upper()}: {msg.content}\n\n"
+        
+    if not recent_history:
+        transcript = request.context
+
+    user_msg = ChatMessage(user_id=current_user.id, role="user", content=request.message)
+    db.add(user_msg)
+    db.commit()
+    
+    ai_response = await chat_with_ai(request.message, transcript)
+
+    ai_msg = ChatMessage(user_id=current_user.id, role="ai", content=ai_response)
+    db.add(ai_msg)
+    db.commit()
     
     return {"reply": ai_response}
+
+
+@router.get("/chat/history")
+def get_chat_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    messages = db.query(ChatMessage).filter(
+        ChatMessage.user_id == current_user.id
+    ).order_by(ChatMessage.created_at.asc()).all()
+    
+    return [{"role": msg.role, "content": msg.content} for msg in messages]
+
+@router.patch("/assignments/{assignment_id}/complete")
+def complete_assignment(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    assignment = db.query(Assignment).filter(
+        Assignment.id == assignment_id,
+        Assignment.user_id == current_user.id
+    ).first()
+
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+
+    assignment.status = StatusEnum.COMPLETED.value
+    db.commit()
+    
+    return {"message": "Success"}
