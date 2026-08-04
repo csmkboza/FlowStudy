@@ -12,3 +12,4 @@ class DashboardResponse(BaseModel):
     completed_assignments: int
     upcoming_deadlines: list
     calendar_events: list
+    triage_prompt: str = ""
