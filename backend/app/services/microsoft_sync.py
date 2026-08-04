@@ -1,73 +1,57 @@
-from fastapi import HTTPException
 import httpx
+from icalendar import Calendar
+from datetime import datetime, timezone, date
 from app.models.user import User
 from sqlalchemy.orm import Session
-from app.core.security import MS_CLIENT_ID, MS_CLIENT_SECRET
-from datetime import datetime, timedelta, timezone
 
-from datetime import datetime, timedelta, timezone
-import httpx
-from fastapi import HTTPException
+TIMETABLE_ICS_URL = "https://mytimetable.ljmu.ac.uk/api/calendar/feed?pn=1181039&md=5fa538dcf68e2b336730e7b2699d8cd94e736074"
 
 async def fetch_calendar_events(user: User, db: Session):
-    if not user.ms_access_token:
-        raise HTTPException(status_code=400, detail="Microsoft account not connected.")
-    
-    now = datetime.now(timezone.utc)
-    next_week = now + timedelta(days=7)
-    start_time = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-    end_time = next_week.strftime("%Y-%m-%dT%H:%M:%SZ")
-    
-    url = "https://graph.microsoft.com/v1.0/me/calendarView"
-    
-    params = {
-        "startDateTime": start_time,
-        "endDateTime": end_time,
-        "$select": "subject,start,end,location",
-        "$orderby": "start/dateTime"
-    }
-    
-    async def make_request(token: str):
-        headers = {"Authorization": f"Bearer {token}"}
+    """
+    Bypasses Microsoft Graph API and fetches classes directly from the LJMU timetable.
+    """
+    try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            return await client.get(url, headers=headers, params=params)
+            response = await client.get(TIMETABLE_ICS_URL)
+        response.raise_for_status()
+    except Exception as e:
+        print(f"Failed to fetch Timetable Feed: {e}")
+        return []
+
+    events = []
+    now = datetime.now(timezone.utc)
 
     try:
-        response = await make_request(user.ms_access_token)
-        response.raise_for_status()
+        cal = Calendar.from_ical(response.content)
         
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code == 401 and user.ms_refresh_token:
-            try:
-                await refresh_microsoft_token(user, db)
-                response = await make_request(user.ms_access_token)
-                response.raise_for_status()
-            except Exception:
-                raise HTTPException(status_code=401, detail="Session expired. Please reconnect your Microsoft account.")
-        else:
-            raise HTTPException(status_code=400, detail="Failed to fetch calendar.")
+        for component in cal.walk('vevent'):
+            start_prop = component.get('dtstart')
+            end_prop = component.get('dtend')
+            
+            if not start_prop or not hasattr(start_prop, 'dt'):
+                continue
 
-    return response.json().get("value", [])
+            start_time = start_prop.dt
+            end_time = end_prop.dt if end_prop and hasattr(end_prop, 'dt') else None
 
-async def refresh_microsoft_token(user: User, db: Session):
-    token_url = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
-    
-    data = {
-        "client_id": MS_CLIENT_ID,
-        "client_secret": MS_CLIENT_SECRET,
-        "refresh_token": user.ms_refresh_token,
-        "grant_type": "refresh_token",
-    }
-
-    async with httpx.AsyncClient() as client:
-        response = await client.post(token_url, data=data)
-        response.raise_for_status()
-        token_data = response.json()
-
-    user.ms_access_token = token_data.get("access_token")
-
-    if "refresh_token" in token_data:
-        user.ms_refresh_token = token_data.get("refresh_token")
-
-    db.commit()
-    db.refresh(user)
+            if type(start_time) is date:
+                start_time = datetime.combine(start_time, datetime.min.time()).replace(tzinfo=timezone.utc)
+            
+            if start_time.tzinfo is None:
+                start_time = start_time.replace(tzinfo=timezone.utc)
+            
+            if start_time >= now:
+                events.append({
+                    "title": str(component.get('summary', 'Class')),
+                    "location": str(component.get('location', 'TBD')),
+                    "start_time": start_time.isoformat(),
+                    "end_time": end_time.isoformat() if end_time else None,
+                })
+        
+        events.sort(key=lambda x: x["start_time"])
+        
+        return events[:10]
+        
+    except Exception as e:
+        print(f"Timetable Parsing Error: {repr(e)}")
+        return []
