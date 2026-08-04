@@ -4,25 +4,22 @@ from datetime import datetime, timezone, date
 from app.models.user import User
 from sqlalchemy.orm import Session
 
-TIMETABLE_ICS_URL = "https://mytimetable.ljmu.ac.uk/api/calendar/feed?pn=1181039&md=5fa538dcf68e2b336730e7b2699d8cd94e736074"
-
 async def fetch_calendar_events(user: User, db: Session):
-    """
-    Bypasses Microsoft Graph API and fetches classes directly from the LJMU timetable.
-    """
+    if not user.timetable_ics_url:
+        return []
+
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.get(TIMETABLE_ICS_URL)
+            response = await client.get(user.timetable_ics_url)
         response.raise_for_status()
     except Exception as e:
         print(f"Failed to fetch Timetable Feed: {e}")
         return []
 
-    events = []
-    now = datetime.now(timezone.utc)
-
     try:
         cal = Calendar.from_ical(response.content)
+        now = datetime.now(timezone.utc)
+        events = []
         
         for component in cal.walk('vevent'):
             start_prop = component.get('dtstart')

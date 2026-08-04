@@ -6,10 +6,10 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=True)
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
     assignments = relationship("Assignment", back_populates="owner")
-    canvas_token = Column(String, nullable=True)
-    ms_access_token = Column(String, nullable=True)
-    ms_refresh_token = Column(String, nullable=True)
+    canvas_ics_url = Column(String, nullable=True)
+    timetable_ics_url = Column(String, nullable=True)
