@@ -8,6 +8,12 @@ from app.models.user import User
 from app.models.assignment import Assignment
 from datetime import date, timedelta
 from app.services.microsoft_sync import fetch_calendar_events
+from app.services.ai_service import chat_with_ai, generate_study_plan
+from pydantic import BaseModel
+
+class ChatRequest(BaseModel):
+    message: str
+    context: str
 
 router = APIRouter()
 
@@ -74,12 +80,19 @@ async def get_dashboard_response(
         active_assignments=active_assignments,
         completed_assignments=completed_assignments,
         upcoming_deadlines=upcoming_deadlines,
-        calendar_events=calendar_events 
+        calendar_events=calendar_events
     )
-
-    prompt = build_triage_prompt(response_data)
-    print("\n" + "="*20 + " AI PROMPT PREVIEW " + "="*20)
-    print(prompt)
-    print("="*60 + "\n")
-
+    
+    raw_prompt = build_triage_prompt(response_data)
+    
+    ai_response = await generate_study_plan(raw_prompt)
+    
+    response_data.triage_prompt = ai_response
+    
     return response_data
+
+@router.post("/chat/")
+async def send_chat_message(request: ChatRequest):
+    ai_response = await chat_with_ai(request.message, request.context)
+    
+    return {"reply": ai_response}
