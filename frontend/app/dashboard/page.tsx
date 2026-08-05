@@ -45,6 +45,12 @@ export default function Dashboard() {
 
         if (!dashResponse.ok) throw new Error(`HTTP error! status: ${dashResponse.status}`);
         const data = await dashResponse.json();
+
+        if (!data.university_name) {
+          router.push("/onboarding");
+          return;
+        }
+
         setDashboardData(data);
 
         try {
@@ -442,23 +448,27 @@ export default function Dashboard() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-purple-300 uppercase tracking-wider mb-2">Timetable ICS Feed</label>
+                  <label className="block text-xs font-semibold text-purple-300 uppercase tracking-wider mb-2">
+                    Timetable ICS Feed
+                  </label>
                   <input
                     type="text"
                     value={timetableUrl}
                     onChange={(e) => setTimetableUrl(e.target.value)}
-                    placeholder="https://mytimetable.ljmu.ac.uk/api/calendar/feed?..."
+                    placeholder={dashboardData?.ui_settings?.timetable_placeholder || "https://timetable.your-uni.ac.uk/..."}
                     className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-pink-300 uppercase tracking-wider mb-2">Canvas ICS Feed</label>
+                  <label className="block text-xs font-semibold text-pink-300 uppercase tracking-wider mb-2">
+                    {dashboardData?.ui_settings?.lms_name || "LMS"} ICS Feed
+                  </label>
                   <input
                     type="text"
                     value={canvasUrl}
                     onChange={(e) => setCanvasUrl(e.target.value)}
-                    placeholder="https://canvas.ljmu.ac.uk/feeds/calendars/..."
+                    placeholder={dashboardData?.ui_settings?.lms_placeholder || "https://your-uni.instructure.com/..."}
                     className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500 transition-all"
                   />
                 </div>

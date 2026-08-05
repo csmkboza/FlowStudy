@@ -12,6 +12,7 @@ from app.services.ai_service import chat_with_ai, generate_study_plan
 from pydantic import BaseModel
 from app.models.database import ChatMessage
 from app.services.canvas_sync import fetch_canvas_assignments
+from app.core.universities import UK_UNIVERSITIES
 
 class ChatRequest(BaseModel):
     message: str
@@ -80,11 +81,21 @@ async def get_dashboard_response(
         Assignment.deadline >= date.today()
     ).all()
 
+    uni_data = next((u for u in UK_UNIVERSITIES if u["name"] == current_user.university_name), None)
+    
+    ui_settings = {
+        "lms_name": uni_data["lms_name"] if uni_data and "lms_name" in uni_data else "LMS",
+        "lms_placeholder": uni_data["lms_placeholder"] if uni_data and "lms_placeholder" in uni_data else "https://your-uni.instructure.com/feeds/...",
+        "timetable_placeholder": uni_data["timetable_placeholder"] if uni_data and "timetable_placeholder" in uni_data else "https://timetable.your-uni.ac.uk/api/..."
+    }
+
     response_data = DashboardResponse(
         active_assignments=active_assignments,
         completed_assignments=completed_assignments,
         upcoming_deadlines=upcoming_deadlines,
-        calendar_events=calendar_events
+        calendar_events=calendar_events,
+        ui_settings=ui_settings,
+        university_name=current_user.university_name
     )
     
     raw_prompt = build_triage_prompt(response_data)
