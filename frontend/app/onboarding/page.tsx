@@ -35,12 +35,12 @@ export default function OnboardingPage() {
         });
 
         if (!response.ok) throw new Error("Failed to load universities");
-        
+
         const data = await response.json();
         setUniversities(data);
       } catch (err) {
         console.error(err);
-        setUniversities([]); 
+        setUniversities([]);
       } finally {
         setIsLoading(false);
       }
@@ -52,16 +52,16 @@ export default function OnboardingPage() {
   // Live filter the universities based on the search query
   const filteredUniversities = useMemo(() => {
     const lowerQuery = searchQuery.toLowerCase();
-    const filtered = universities.filter(uni => 
+    const filtered = universities.filter(uni =>
       uni.name.toLowerCase().includes(lowerQuery)
     );
-    
+
     return [...filtered, OTHER_UNIVERSITY];
   }, [searchQuery, universities]);
 
   const handleCompleteSetup = async () => {
     if (!selectedUni) return;
-    
+
     const token = localStorage.getItem("flowstudy_token");
     if (!token) return;
 
@@ -93,11 +93,11 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(236,72,153,0.15),rgba(255,255,255,0))] flex items-center justify-center p-4">
       <div className="max-w-xl w-full bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-8 relative overflow-hidden flex flex-col h-[650px]">
-        
+
         {/* Ambient Glows */}
         <div className="absolute -top-24 -right-24 w-48 h-48 bg-purple-500/30 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-pink-500/20 rounded-full blur-3xl pointer-events-none"></div>
-        
+
         <div className="relative z-10 mb-6 shrink-0">
           <h2 className="text-3xl font-extrabold text-white mb-2">
             Welcome to FlowStudy
@@ -140,11 +140,10 @@ export default function OnboardingPage() {
               <button
                 key={uni.id || uni.name}
                 onClick={() => setSelectedUni(uni)}
-                className={`w-full text-left px-5 py-4 rounded-xl border transition-all ${
-                  selectedUni?.name === uni.name
+                className={`w-full text-left px-5 py-4 rounded-xl border transition-all ${selectedUni?.name === uni.name
                     ? "bg-purple-500/20 border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.15)]"
                     : "bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/10"
-                }`}
+                  }`}
               >
                 <div className="flex justify-between items-center">
                   <span className={`text-sm font-medium ${selectedUni?.name === uni.name ? "text-purple-300" : "text-gray-300"}`}>
@@ -170,6 +169,16 @@ export default function OnboardingPage() {
           >
             {isSaving ? "Preparing Workspace..." : "Complete Setup"}
           </button>
+
+          {/* Privacy Disclaimer */}
+          <div className="mt-5 flex items-start gap-2.5 text-gray-500">
+            <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <p className="text-xs leading-relaxed">
+              Your privacy is guaranteed. We use your selection solely to generate the correct calendar integration parameters for your local dashboard. We never sell your data.
+            </p>
+          </div>
         </div>
 
       </div>

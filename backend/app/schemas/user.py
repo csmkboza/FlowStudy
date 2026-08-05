@@ -15,3 +15,9 @@ class UserResponse(UserBase):
 
 class UserUpdateToken(BaseModel):
     canvas_token: str
+
+class VerifyRegistration(BaseModel):
+    name: str
+    email: str
+    password: str
+    code: str

@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import Link from "next/dist/client/link";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -18,6 +19,18 @@ export default function Dashboard() {
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
+  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+  const [otpPurpose, setOtpPurpose] = useState<"edit" | "delete" | null>(null);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [isNavOpen, setIsNavOpen] = useState(false);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
 
   useEffect(() => {
@@ -86,8 +99,11 @@ export default function Dashboard() {
   }, [router]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [chatHistory, isChatLoading]);
+    if (chatContainerRef.current) {
+      const container = chatContainerRef.current;
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [chatHistory]);
 
   const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setChatInput(e.target.value);
@@ -160,30 +176,124 @@ export default function Dashboard() {
     router.push("/login");
   };
 
-  const handleSaveSettings = async () => {
-    const token = localStorage.getItem("flowstudy_token");
-    if (!token) return;
-
-    setIsSavingSettings(true);
+  const handleUpdateProfileRequest = async () => {
+    setIsUpdatingAccount(true);
+    setOtpError("");
     try {
-      const response = await fetch("http://localhost:8000/api/v1/settings/ics-links", {
+      const token = localStorage.getItem("flowstudy_token");
+      const response = await fetch("http://localhost:8000/api/v1/users/me/request-edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ name: editName, email: editEmail })
+      });
+
+      if (!response.ok) throw new Error("Failed to request OTP");
+
+      setIsEditProfileOpen(false);
+      setOtpPurpose("edit");
+      setIsOtpModalOpen(true);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsUpdatingAccount(false);
+    }
+  };
+
+  const handleDeleteAccountRequest = async () => {
+    setOtpError("");
+    try {
+      const token = localStorage.getItem("flowstudy_token");
+      const response = await fetch("http://localhost:8000/api/v1/users/me/request-delete", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+
+      if (!response.ok) throw new Error("Failed to request OTP");
+
+      setIsDeleteAccountOpen(false);
+      setOtpPurpose("delete");
+      setIsOtpModalOpen(true);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const handleVerifyAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOtpError("");
+    const token = localStorage.getItem("flowstudy_token");
+
+    try {
+      if (otpPurpose === "edit") {
+        const response = await fetch("http://localhost:8000/api/v1/users/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({ name: editName, email: editEmail, code: verificationCode })
+        });
+
+        if (!response.ok) throw new Error("Invalid OTP code");
+        hasFetched.current = false;
+      }
+      else if (otpPurpose === "delete") {
+        const response = await fetch("http://localhost:8000/api/v1/users/me", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({ code: verificationCode })
+        });
+
+        if (!response.ok) throw new Error("Invalid OTP code");
+        localStorage.removeItem("flowstudy_token");
+        router.push("/login");
+        return;
+      }
+
+      setIsOtpModalOpen(false);
+      setVerificationCode("");
+      setOtpPurpose(null);
+    } catch (error: any) {
+      setOtpError(error.message);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setIsSavingSettings(true);
+    setSaveSuccess(false);
+
+    try {
+      const token = localStorage.getItem("flowstudy_token");
+      const response = await fetch("http://localhost:8000/api/v1/users/settings/ics-links", {
         method: "PATCH",
-        headers: {
+        headers: { 
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          "Authorization": `Bearer ${token}` 
         },
         body: JSON.stringify({
-          canvas_ics_url: canvasUrl || null,
-          timetable_ics_url: timetableUrl || null
+          canvas_ics_url: canvasUrl !== "" ? canvasUrl : null,
+          timetable_ics_url: timetableUrl !== "" ? timetableUrl : null
         })
       });
 
-      if (response.ok) {
-        setIsSettingsOpen(false);
-        window.location.reload();
-      }
-    } catch (error) {
-      console.error("Failed to save settings:", error);
+      if (!response.ok) throw new Error("Failed to save links");
+
+      setSaveSuccess(true);
+      setDashboardData((prev: any) => ({
+        ...prev,
+        canvas_linked: canvasUrl !== "" ? true : prev.canvas_linked,
+        timetable_linked: timetableUrl !== "" ? true : prev.timetable_linked
+      }));
+
+      fetch("http://localhost:8000/api/v1/dashboard/", {
+        headers: { "Authorization": `Bearer ${token}` }
+      }).then(res => res.json()).then(data => {
+        setDashboardData(data);
+      });
+      
+      setTimeout(() => {
+        setSaveSuccess(false);
+      }, 3000);
+
+    } catch (err) {
+      console.error(err);
     } finally {
       setIsSavingSettings(false);
     }
@@ -192,13 +302,35 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(236,72,153,0.15),rgba(255,255,255,0))] text-gray-100 p-4 md:p-8 font-sans flex flex-col justify-center">
 
+      {/* ========================================= */}
+      {/* GLOBAL DASHBOARD HEADER                     */}
+      {/* ========================================= */}
+      <header className="max-w-7xl mx-auto w-full flex justify-between items-center mb-6 relative z-10">
+        <div className="flex items-center gap-4">
+          {/* Hamburger Menu Button */}
+          <button
+            onClick={() => setIsNavOpen(true)}
+            className="p-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-colors text-gray-300 hover:text-white shadow-lg"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+
+          <div>
+            <h1 className="text-2xl font-extrabold text-white tracking-tight">FlowStudy</h1>
+            <p className="text-xs text-purple-400 font-medium tracking-wide uppercase">Command Center</p>
+          </div>
+        </div>
+      </header>
+
       {loading ? (
-        <div className="flex flex-col items-center justify-center h-full space-y-4">
+        <div className="flex flex-col items-center justify-center flex-1 space-y-4">
           <div className="w-12 h-12 border-4 border-purple-500/30 border-t-purple-500 rounded-full animate-spin"></div>
           <p className="text-gray-400 font-medium tracking-wide animate-pulse">Initializing Context Engine...</p>
         </div>
       ) : (
-        <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 h-[calc(100vh-4rem)] min-h-[700px]">
+        <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 h-[calc(100vh-10rem)] min-h-[700px]">
 
           {/* ========================================= */}
           {/* LEFT COLUMN: THE GLASS CHAT UI            */}
@@ -243,17 +375,83 @@ export default function Dashboard() {
                   </button>
 
                   {isAccountMenuOpen && (
-                    <div className="absolute right-0 mt-3 w-48 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl py-2 z-50 overflow-hidden">
-                      <div className="px-4 py-2 border-b border-white/5 mb-1">
-                        <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Account</p>
+                    <div className="absolute right-0 mt-3 w-72 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl z-50 overflow-hidden flex flex-col">
+
+                      {/* Profile Info */}
+                      <div className="p-5 border-b border-white/10 bg-white/5">
+                        <h4 className="text-sm font-bold text-white truncate">{dashboardData?.user_name || "Student"}</h4>
+                        <p className="text-xs text-gray-400 truncate mt-0.5">{dashboardData?.user_email || "student@university.ac.uk"}</p>
                       </div>
-                      <button
-                        onClick={handleLogout}
-                        className="w-full text-left px-4 py-2.5 text-sm font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors flex items-center gap-2"
-                      >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
-                        Sign Out
-                      </button>
+
+                      {/* Integration Status */}
+                      <div className="p-5 border-b border-white/10">
+                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">Integrations</p>
+                        <div className="space-y-3.5">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-gray-300">University</span>
+                            <span className="text-xs font-semibold text-white bg-white/10 px-2.5 py-1 rounded-md truncate max-w-[130px]" title={dashboardData?.university_name}>
+                              {dashboardData?.university_name || "None"}
+                            </span>
+                          </div>
+
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-gray-300">{dashboardData?.ui_settings?.lms_name || "LMS"} Sync</span>
+                            {dashboardData?.canvas_linked ? (
+                              <span className="flex items-center gap-1.5 text-xs font-bold text-green-400 uppercase tracking-wide">
+                                <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></span> Active
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1.5 text-xs font-bold text-red-400 uppercase tracking-wide">
+                                <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span> Missing
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-gray-300">Timetable Sync</span>
+                            {dashboardData?.timetable_linked ? (
+                              <span className="flex items-center gap-1.5 text-xs font-bold text-green-400 uppercase tracking-wide">
+                                <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></span> Active
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1.5 text-xs font-bold text-red-400 uppercase tracking-wide">
+                                <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span> Missing
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="p-2 flex flex-col gap-1">
+                        <button
+                          onClick={() => {
+                            setEditName(dashboardData?.user_name || "");
+                            setEditEmail(dashboardData?.user_email || "");
+                            setIsEditProfileOpen(true);
+                            setIsAccountMenuOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
+                        >
+                          Edit Profile
+                        </button>
+                        <button
+                          onClick={handleLogout}
+                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
+                        >
+                          Sign Out
+                        </button>
+                        <div className="h-px bg-white/10 my-1 mx-2"></div>
+                        <button
+                          onClick={() => {
+                            setIsDeleteAccountOpen(true);
+                            setIsAccountMenuOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-colors"
+                        >
+                          Delete Account
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -261,7 +459,7 @@ export default function Dashboard() {
             </div>
 
             {/* Chat Messages Area */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar scroll-smooth">
+            <div ref={chatContainerRef} className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
               {chatHistory.map((msg, idx) => (
                 <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                   <div className={`max-w-[85%] md:max-w-[75%] p-4 shadow-lg prose prose-sm ${msg.role === "user"
@@ -425,8 +623,12 @@ export default function Dashboard() {
       )}
       {/* Settings Modal Overlay */}
       {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity">
-          <div className="bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-8 max-w-lg w-full relative overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity"
+          onClick={() => setIsSettingsOpen(false)}>
+          <div
+            className="bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-8 max-w-lg w-full relative overflow-hidden"
+            onClick={(e) => e.stopPropagation()}>
             <div className="absolute -top-24 -right-24 w-48 h-48 bg-purple-500/30 rounded-full blur-3xl"></div>
             <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-pink-500/20 rounded-full blur-3xl"></div>
 
@@ -442,7 +644,7 @@ export default function Dashboard() {
                 </h4>
                 <ul className="space-y-3 text-xs text-gray-400 leading-relaxed">
                   <li><strong className="text-purple-300">Timetable:</strong> Go to your university Timetable portal ➔ click <span className="text-gray-300">Subscribe / Export</span> ➔ copy the generated URL.</li>
-                  <li><strong className="text-pink-300">Canvas:</strong> Go to the Canvas Calendar ➔ click <span className="text-gray-300">Calendar Feed</span> at the bottom right ➔ copy the URL.</li>
+                  <li><strong className="text-pink-300">Assignments:</strong> Go to the LMS Calendar (e.g., Canvas, Blackboard, Moodle) ➔ click <span className="text-gray-300">Calendar Feed</span> at the bottom right ➔ copy the URL.</li>
                 </ul>
               </div>
 
@@ -474,7 +676,14 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              <div className="mt-8 flex justify-end gap-3">
+              <div className="mt-8 flex justify-end items-center gap-3">
+                {saveSuccess && (
+                  <div className="text-sm font-semibold text-green-400 flex items-center gap-2 mr-auto bg-green-400/10 px-3 py-1.5 rounded-lg border border-green-400/20">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                    Links Saved
+                  </div>
+                )}
+
                 <button
                   onClick={() => setIsSettingsOpen(false)}
                   className="px-5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
@@ -484,10 +693,215 @@ export default function Dashboard() {
                 <button
                   onClick={handleSaveSettings}
                   disabled={isSavingSettings}
-                  className="px-5 py-2.5 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white text-sm font-medium rounded-xl shadow-lg transition-all disabled:opacity-50"
+                  className="px-5 py-2.5 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white text-sm font-bold rounded-xl shadow-lg transition-all disabled:opacity-50"
                 >
                   {isSavingSettings ? "Saving..." : "Save Links"}
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Edit Profile Modal */}
+      {isEditProfileOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity"
+          onClick={() => setIsEditProfileOpen(false)}
+        >
+          <div
+            className="bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-8 max-w-sm w-full relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-xl font-bold text-white mb-6">Edit Profile</h3>
+
+            <div className="space-y-4 mb-8">
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Full Name</label>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-gray-200 focus:outline-none focus:border-purple-500 transition-all"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Email Address</label>
+                <input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-gray-200 focus:outline-none focus:border-purple-500 transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setIsEditProfileOpen(false)}
+                className="px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:bg-white/5 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleUpdateProfileRequest}
+                disabled={isUpdatingAccount}
+                className="px-4 py-2 bg-purple-500 hover:bg-purple-400 text-white text-sm font-bold rounded-xl shadow-lg transition-all"
+              >
+                {isUpdatingAccount ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Account Danger Modal */}
+      {isDeleteAccountOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity"
+          onClick={() => setIsDeleteAccountOpen(false)}
+        >
+          <div
+            className="bg-slate-900 border border-red-500/30 shadow-2xl rounded-3xl p-8 max-w-md w-full relative overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute top-0 left-0 w-full h-1 bg-red-500"></div>
+            <h3 className="text-2xl font-bold text-white mb-2">Delete Account</h3>
+            <p className="text-sm text-gray-400 mb-6 leading-relaxed">
+              Are you absolutely sure? This action cannot be undone. This will permanently delete your account, wipe your calendar integrations, and erase all AI conversation history.
+            </p>
+
+            <div className="flex justify-end gap-3 mt-8">
+              <button
+                onClick={() => setIsDeleteAccountOpen(false)}
+                className="px-5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:bg-white/5 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteAccountRequest}
+                className="px-5 py-2.5 bg-red-500 hover:bg-red-400 text-white text-sm font-bold rounded-xl shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all"
+              >
+                Yes, delete everything
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Action OTP Verification Modal */}
+      {isOtpModalOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity"
+          onClick={() => {
+            setIsOtpModalOpen(false);
+            setVerificationCode("");
+          }}
+        >
+          <div
+            className="bg-slate-900/90 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-8 max-w-sm w-full relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-xl font-bold text-white mb-2">Security Check</h3>
+            <p className="text-sm text-gray-400 mb-6">
+              {otpPurpose === "edit"
+                ? "Enter the 6-digit code sent to verify these profile changes."
+                : "Enter the 6-digit code sent to your email to confirm deletion."}
+            </p>
+
+            {otpError && (
+              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm text-center">
+                {otpError}
+              </div>
+            )}
+
+            <form onSubmit={handleVerifyAction}>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                value={verificationCode}
+                onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
+                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 mb-6 text-2xl tracking-[0.5em] text-center text-white focus:outline-none focus:border-purple-500 transition-all font-mono placeholder-gray-700"
+                placeholder="000000"
+              />
+
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOtpModalOpen(false);
+                    setVerificationCode("");
+                  }}
+                  className="px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:bg-white/5 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={verificationCode.length !== 6}
+                  className="px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white text-sm font-bold rounded-xl shadow-lg transition-all disabled:opacity-50"
+                >
+                  Verify & Confirm
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Slide-Out Navigation Drawer */}
+      {isNavOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex justify-start bg-black/60 backdrop-blur-sm transition-opacity"
+          onClick={() => setIsNavOpen(false)}
+        >
+          <div
+            className="w-72 h-full bg-slate-900/95 border-r border-white/10 shadow-[20px_0_50px_rgba(0,0,0,0.5)] p-6 relative flex flex-col animate-[slideIn_0.2s_ease-out]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between mb-10">
+              <h2 className="text-xl font-extrabold text-white">Menu</h2>
+              <button
+                onClick={() => setIsNavOpen(false)}
+                className="p-2 bg-white/5 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Navigation Links */}
+            <nav className="flex flex-col gap-2 flex-1">
+              <Link
+                href="/dashboard"
+                onClick={() => setIsNavOpen(false)}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl bg-purple-500/20 text-purple-300 font-semibold border border-purple-500/30 transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                Dashboard
+              </Link>
+
+              <Link
+                href="/assignments"
+                className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 text-gray-300 hover:text-white font-medium transition-colors border border-transparent hover:border-white/10"
+              >
+                <svg className="w-5 h-5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                Kanban Board
+              </Link>
+
+              <Link
+                href="/timetable"
+                className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 text-gray-300 hover:text-white font-medium transition-colors border border-transparent hover:border-white/10"
+              >
+                <svg className="w-5 h-5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                Master Timetable
+              </Link>
+            </nav>
+
+            {/* Optional Footer graphic/info */}
+            <div className="mt-auto pt-6 border-t border-white/10">
+              <div className="text-[10px] text-gray-500 uppercase tracking-widest text-center font-bold">
+                FlowStudy Engine v1.0
               </div>
             </div>
           </div>

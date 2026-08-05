@@ -5,7 +5,9 @@ from app.db.database import get_db
 from app.models.user import User
 from app.core.security import verify_password, create_access_token
 from app.core.security import get_password_hash
-from pydantic import BaseModel
+from app.services.email import EmailService
+from app.models.otp import OTPCode
+from app.schemas import user as user_schema
 
 router = APIRouter()
 
@@ -25,31 +27,46 @@ def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = 
 
     return {"access_token": access_token, "token_type": "bearer"}
 
-class UserCreate(BaseModel):
-    name: str
-    email: str
-    password: str
-
-@router.post("/register", status_code=status.HTTP_201_CREATED)
-def register_user(user_in: UserCreate, db: Session = Depends(get_db)):
+@router.post("/register", status_code=status.HTTP_202_ACCEPTED)
+def request_registration(user_in: user_schema.UserCreate, db: Session = Depends(get_db)):
     
     existing_user = db.query(User).filter(User.email == user_in.email).first()
     if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="The user with this email already exists in the system."
-        )
+        raise HTTPException(status_code=400, detail="Email already registered")
     
-    hashed_pass = get_password_hash(user_in.password)
+    EmailService.create_and_send_otp(db, user_in.email, "register")
     
+    return {"message": "OTP sent to email. Please verify to complete registration."}
+
+
+@router.post("/verify-registration", response_model=user_schema.UserResponse, status_code=status.HTTP_201_CREATED)
+def verify_registration(payload: user_schema.VerifyRegistration, db: Session = Depends(get_db)):
+    
+    existing_user = db.query(User).filter(User.email == payload.email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Email already registered")
+        
+    otp_record = db.query(OTPCode).filter(
+        OTPCode.email == payload.email,
+        OTPCode.code == payload.code,
+        OTPCode.purpose == "register"
+    ).first()
+    
+    if not otp_record:
+        raise HTTPException(status_code=400, detail="Invalid OTP code")
+        
+    if not otp_record.is_valid():
+        raise HTTPException(status_code=400, detail="OTP code has expired. Please request a new one.")
+        
+    hashed_password = get_password_hash(payload.password)
     new_user = User(
-        name=user_in.name,
-        email=user_in.email,
-        hashed_password=hashed_pass
+        name=payload.name, 
+        email=payload.email, 
+        hashed_password=hashed_password
     )
-    
     db.add(new_user)
+    db.delete(otp_record)
     db.commit()
     db.refresh(new_user)
     
-    return {"message": "User registered successfully", "user_id": new_user.id}
+    return new_user

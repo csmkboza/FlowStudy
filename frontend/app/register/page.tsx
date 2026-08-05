@@ -9,11 +9,18 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
   const router = useRouter();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -34,8 +41,9 @@ export default function RegisterPage() {
         throw new Error(errorData.detail || "Registration failed. Please try again.");
       }
 
-      router.push("/login");
-      
+      sessionStorage.setItem("flowstudy_temp_reg", JSON.stringify({ name, email, password }));
+      router.push("/verify-registration");
+
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -49,7 +57,7 @@ export default function RegisterPage() {
         {/* Subtle Glows */}
         <div className="absolute -top-20 -left-20 w-40 h-40 bg-pink-500/20 rounded-full blur-3xl"></div>
         <div className="absolute -bottom-20 -right-20 w-40 h-40 bg-indigo-500/20 rounded-full blur-3xl"></div>
-        
+
         <div className="relative z-10 text-center mb-8">
           <h2 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-purple-400">
             Join FlowStudy
@@ -63,11 +71,11 @@ export default function RegisterPage() {
               {error}
             </div>
           )}
-          
+
           <div>
             <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">Full Name</label>
-            <input 
-              type="text" 
+            <input
+              type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -78,8 +86,8 @@ export default function RegisterPage() {
 
           <div>
             <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">University Email</label>
-            <input 
-              type="email" 
+            <input
+              type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -90,8 +98,8 @@ export default function RegisterPage() {
 
           <div>
             <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">Password</label>
-            <input 
-              type="password" 
+            <input
+              type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -101,8 +109,20 @@ export default function RegisterPage() {
             />
           </div>
 
-          <button 
-            type="submit" 
+          <div>
+            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Confirm Password</label>
+            <input
+              type="password"
+              required
+              className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-gray-200 focus:outline-none focus:border-purple-500 transition-all"
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="submit"
             disabled={isLoading}
             className="w-full py-3.5 mt-2 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white text-sm font-bold rounded-xl shadow-lg transition-all disabled:opacity-50"
           >

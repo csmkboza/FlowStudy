@@ -16,3 +16,7 @@ class DashboardResponse(BaseModel):
     triage_prompt: Optional[str] = None
     ui_settings: Optional[dict] = None
     university_name: Optional[str] = None
+    user_name: Optional[str] = None
+    user_email: Optional[str] = None
+    canvas_linked: bool = False
+    timetable_linked: bool = False
