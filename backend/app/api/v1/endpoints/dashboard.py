@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from app.models.database import ChatMessage
 from app.services.canvas_sync import fetch_canvas_assignments
 from app.core.universities import UK_UNIVERSITIES
+from app.services.ics_parser import ICSParserService
 
 class ChatRequest(BaseModel):
     message: str
@@ -95,7 +96,11 @@ async def get_dashboard_response(
         upcoming_deadlines=upcoming_deadlines,
         calendar_events=calendar_events,
         ui_settings=ui_settings,
-        university_name=current_user.university_name
+        university_name=current_user.university_name,
+        user_name=current_user.name,
+        user_email=current_user.email,
+        canvas_linked=bool(current_user.canvas_ics_url),
+        timetable_linked=bool(current_user.timetable_ics_url)
     )
     
     raw_prompt = build_triage_prompt(response_data)
@@ -122,6 +127,32 @@ async def get_dashboard_response(
         db.commit()
     
     return response_data
+
+@router.get("/assignments/live")
+async def get_live_assignments(current_user: User = Depends(get_current_user)):
+    if not current_user.canvas_ics_url:
+        return []
+        
+    try:
+        raw_ics = await ICSParserService.fetch_ics_data(current_user.canvas_ics_url)
+        parsed_data = ICSParserService.parse_canvas_assignments(raw_ics)
+        return parsed_data
+    except Exception as e:
+        print(f"Error fetching Assignments ICS: {e}")
+        raise HTTPException(status_code=500, detail="Failed to sync with Assignments Feed")
+
+@router.get("/timetable/live")
+async def get_live_timetable(current_user: User = Depends(get_current_user)):
+    if not current_user.timetable_ics_url:
+        return []
+        
+    try:
+        raw_ics = await ICSParserService.fetch_ics_data(current_user.timetable_ics_url)
+        parsed_data = ICSParserService.parse_timetable_events(raw_ics)
+        return parsed_data
+    except Exception as e:
+        print(f"Error fetching Timetable ICS: {e}")
+        raise HTTPException(status_code=500, detail="Failed to sync with University Timetable")
 
 @router.post("/chat/")
 async def send_chat_message(

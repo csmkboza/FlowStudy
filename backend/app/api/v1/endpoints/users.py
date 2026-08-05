@@ -1,12 +1,17 @@
 from fastapi import APIRouter, HTTPException, status, Depends
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
+from typing import Optional
 from app.schemas import user as user_schema
 from app.models.user import User
+from app.models.assignment import Assignment
+from app.models.database import ChatMessage
 from app.core.security import get_password_hash
 from app.db.database import get_db
 from app.api.deps import get_current_user
-from pydantic import BaseModel
 from app.core.universities import UK_UNIVERSITIES
+from app.services.email import EmailService
+from app.models.otp import OTPCode
 
 router = APIRouter()
 
@@ -15,7 +20,12 @@ def create_user(user_in: user_schema.UserCreate, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == user_in.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
     hashed_password = get_password_hash(user_in.password)
-    new_user = User(email=user_in.email, hashed_password=hashed_password)
+    
+    new_user = User(
+        name=user_in.name, 
+        email=user_in.email, 
+        hashed_password=hashed_password
+    )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
@@ -56,3 +66,83 @@ def update_user_university(
     current_user.university_name = data.university_name
     db.commit()
     return {"message": "University updated successfully"}
+
+class EditProfileRequest(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+
+class VerifyEditProfile(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+    code: str
+
+class VerifyDelete(BaseModel):
+    code: str
+
+@router.post("/me/request-edit")
+def request_edit_account(
+    data: EditProfileRequest, 
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    target_email = data.email if data.email else current_user.email
+    
+    EmailService.create_and_send_otp(db, target_email, "edit_account")
+    return {"message": f"OTP sent to {target_email}"}
+
+@router.patch("/me")
+def update_user_info(
+    data: VerifyEditProfile, 
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    target_email = data.email if data.email else current_user.email
+    
+    otp_record = db.query(OTPCode).filter(
+        OTPCode.email == target_email,
+        OTPCode.code == data.code,
+        OTPCode.purpose == "edit_account"
+    ).first()
+    
+    if not otp_record or not otp_record.is_valid():
+        raise HTTPException(status_code=400, detail="Invalid or expired OTP code")
+        
+    if data.name:
+        current_user.name = data.name
+    if data.email:
+        current_user.email = data.email
+        
+    db.delete(otp_record)
+    db.commit()
+    return {"message": "Account updated successfully"}
+
+@router.post("/me/request-delete")
+def request_delete_account(
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    EmailService.create_and_send_otp(db, current_user.email, "delete_account")
+    return {"message": "OTP sent to your email"}
+
+@router.delete("/me")
+def delete_user_account(
+    data: VerifyDelete,
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    otp_record = db.query(OTPCode).filter(
+        OTPCode.email == current_user.email,
+        OTPCode.code == data.code,
+        OTPCode.purpose == "delete_account"
+    ).first()
+    
+    if not otp_record or not otp_record.is_valid():
+        raise HTTPException(status_code=400, detail="Invalid or expired OTP code")
+        
+    db.query(Assignment).filter(Assignment.user_id == current_user.id).delete()
+    db.query(ChatMessage).filter(ChatMessage.user_id == current_user.id).delete()
+    
+    db.delete(otp_record)
+    db.delete(current_user)
+    db.commit()
+    return {"message": "Account and all associated data permanently deleted"}
