@@ -13,3 +13,4 @@ class User(Base):
     assignments = relationship("Assignment", back_populates="owner")
     canvas_ics_url = Column(String, nullable=True)
     timetable_ics_url = Column(String, nullable=True)
+    university_name = Column(String, nullable=True)

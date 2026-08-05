@@ -6,6 +6,7 @@ from app.core.security import get_password_hash
 from app.db.database import get_db
 from app.api.deps import get_current_user
 from pydantic import BaseModel
+from app.core.universities import UK_UNIVERSITIES
 
 router = APIRouter()
 
@@ -38,3 +39,20 @@ def update_ics_links(
         
     db.commit()
     return {"message": "Links updated successfully"}
+
+class UniversityUpdate(BaseModel):
+    university_name: str
+
+@router.get("/universities")
+def get_universities():
+    return UK_UNIVERSITIES
+
+@router.patch("/me/university")
+def update_user_university(
+    data: UniversityUpdate, 
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    current_user.university_name = data.university_name
+    db.commit()
+    return {"message": "University updated successfully"}
