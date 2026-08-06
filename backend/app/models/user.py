@@ -14,3 +14,5 @@ class User(Base):
     canvas_ics_url = Column(String, nullable=True)
     timetable_ics_url = Column(String, nullable=True)
     university_name = Column(String, nullable=True)
+    reset_otp = Column(String, nullable=True)
+    reset_otp_expiry = Column(Integer, nullable=True)

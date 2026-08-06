@@ -1,31 +1,125 @@
 import os
 from google import genai
+from google.genai import types
 from dotenv import load_dotenv, find_dotenv
+from app.services.ics_parser import ICSParserService
+from app.models.assignment import Assignment
 
 load_dotenv(find_dotenv())
 
-client = genai.Client()
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-async def generate_study_plan(context_prompt: str) -> str:
-    try:
-        response = await client.aio.models.generate_content(
-            model='gemini-3.6-flash', 
-            contents=context_prompt
-        )
-        return response.text
-    except Exception as e:
-        print(f"Gemini AI Error: {e}")
-        return "AI Triage is currently offline. Showing raw data."
+def update_kanban_status(task_id: str, new_status: str) -> dict:
+    """Moves an assignment to a new column on the Kanban board.
+    
+    Args:
+        task_id: The unique string ID of the assignment/task.
+        new_status: The destination column. Must be exactly 'todo', 'in-progress', or 'completed'.
+    """
+    return {
+        "type": "UPDATE_TASK",
+        "task_id": task_id,
+        "new_status": new_status
+    }
 
-async def chat_with_ai(user_message: str, current_context: str) -> str:
-    try:
-        full_prompt = f"Original Schedule Context:\n{current_context}\n\nUser Question: {user_message}"
+class AIService:
+    
+    @staticmethod
+    async def get_dashboard_context(current_user, db) -> str:
+        """Fetches live schedule and assignment data to inject into the AI's context."""
+        assignments = db.query(Assignment).filter(Assignment.user_id == current_user.id).all()
+        timetable = []
         
-        response = await client.aio.models.generate_content(
-            model='gemini-3.6-flash',
-            contents=full_prompt
+        if current_user.canvas_ics_url:
+            raw_canvas = await ICSParserService.fetch_ics_data(current_user.canvas_ics_url)
+            assignments = ICSParserService.parse_canvas_assignments(raw_canvas)
+            
+        if current_user.timetable_ics_url:
+            raw_timetable = await ICSParserService.fetch_ics_data(current_user.timetable_ics_url)
+            timetable = ICSParserService.parse_timetable_events(raw_timetable)
+
+        context = f"User: {current_user.name}\n\n--- ACTIVE WORKLOAD ---\n"
+        if not assignments:
+            context += "No upcoming deadlines.\n"
+        else:
+            for a in assignments:
+                context += f"- ID: {a.id} | {a.title} (Due: {a.deadline}, Status: {a.status})\n"
+            
+        context += "\n--- WEEKLY TIMETABLE ---\n"
+        if not timetable:
+            context += "No upcoming classes.\n"
+        else:
+            for t in timetable:
+                context += f"- {t['day']} {t['startTime']}-{t['endTime']}: {t['title']} ({t['type']} at {t['location']})\n"
+            
+        return context
+
+    @staticmethod
+    async def generate_chat_response(current_user, db, user_message: str) -> dict:
+        live_context = await AIService.get_dashboard_context(current_user, db)
+        uni_name = current_user.university_name if current_user.university_name else "a UK University"
+        
+        system_instruction = f"""
+        You are the FlowStudy Assistant, an elite academic AI built into the user's dashboard.
+        
+        USER PROFILE:
+        - Name: {current_user.name}
+        - University: {uni_name}
+        
+        COMMUNICATION PROTOCOL:
+        - Act as a highly organized, encouraging, and strategic academic mentor.
+        - Tailor your advice to the UK university system (e.g., understanding modules, lectures, seminars, and coursework).
+        - Break down overwhelming workloads into manageable, actionable steps.
+        - Be concise, direct, and focused on helping the student optimize their time and cognitive load.
+        
+        LIVE DATA:
+        {live_context}
+        
+        CAPABILITIES:
+        If the user indicates they have started or finished a task, use the `update_kanban_status` tool to move the assignment ID to 'in-progress' or 'completed'.
+        """
+        
+        chat = client.aio.chats.create(
+            model="gemini-3.6-flash",
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                tools=[update_kanban_status],
+                temperature=0.4
+            )
         )
-        return response.text
-    except Exception as e:
-        print(f"Gemini Chat Error: {repr(e)}")
-        return "Sorry, I lost my connection to the neural network."
+        
+        mutations = []
+        response = await chat.send_message(user_message)
+
+        if response.function_calls:
+            for tool_call in response.function_calls:
+                if tool_call.name == "update_kanban_status":
+                    args = tool_call.args
+                    mutation_result = update_kanban_status(
+                        task_id=args["task_id"], 
+                        new_status=args["new_status"]
+                    )
+                    mutations.append(mutation_result)
+                    
+                    tool_response = types.Part.from_function_response(
+                        name="update_kanban_status",
+                        response={"result": "success"}
+                    )
+                    response = await chat.send_message(tool_response)
+                    
+        return {
+            "reply": response.text,
+            "mutations": mutations
+        }
+
+    @staticmethod
+    async def generate_study_plan(context_prompt: str) -> str:
+        try:
+            response = await client.aio.models.generate_content(
+                model='gemini-3.6-flash', 
+                contents=context_prompt
+            )
+            return response.text
+        except Exception as e:
+            print(f"Gemini AI Error: {e}")
+            return "AI Triage is currently offline. Showing raw data."
