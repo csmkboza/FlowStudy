@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import cast, String
 from app.db.database import get_db
 from app.schemas.assignment import StatusEnum
 from app.schemas.dashboard import DashboardSummary, DashboardResponse
@@ -8,12 +9,13 @@ from app.models.user import User
 from app.models.assignment import Assignment
 from datetime import date, timedelta
 from app.services.microsoft_sync import fetch_calendar_events
-from app.services.ai_service import chat_with_ai, generate_study_plan
 from pydantic import BaseModel
 from app.models.database import ChatMessage
 from app.services.canvas_sync import fetch_canvas_assignments
 from app.core.universities import UK_UNIVERSITIES
 from app.services.ics_parser import ICSParserService
+from app.services.ai_service import AIService
+from app.services.ai_context import build_triage_prompt
 
 class ChatRequest(BaseModel):
     message: str
@@ -51,8 +53,6 @@ def get_dashboard_summary(
         urgent_assignments=urgent_assignments,
         overdue_assignments=overdue_assignments
     )
-
-from app.services.ai_context import build_triage_prompt
 
 @router.get("/", response_model=DashboardResponse)
 async def get_dashboard_response(
@@ -119,7 +119,7 @@ async def get_dashboard_response(
     if not needs_new_briefing:
         response_data.triage_prompt = raw_prompt 
     else:
-        ai_response = await generate_study_plan(raw_prompt)
+        ai_response = await AIService.generate_study_plan(raw_prompt)
         response_data.triage_prompt = ai_response
         
         new_msg = ChatMessage(user_id=current_user.id, role="ai", content=ai_response)
@@ -160,33 +160,47 @@ async def send_chat_message(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    user_msg = ChatMessage(user_id=current_user.id, role="user", content=request.message)
+    db.add(user_msg)
+    db.commit()
+
     recent_history = db.query(ChatMessage).filter(
         ChatMessage.user_id == current_user.id
     ).order_by(ChatMessage.created_at.desc()).limit(6).all()
     
     recent_history.reverse()
     
-    transcript = f"CURRENT UNIVERSITY DATA:\n{request.context}\n\n"
-    transcript += "RECENT CONVERSATION HISTORY:\n"
-    
+    transcript = "RECENT CONVERSATION HISTORY:\n"
     for msg in recent_history:
-        transcript += f"{msg.role.upper()}: {msg.content}\n\n"
-        
-    if not recent_history:
-        transcript = request.context
-
-    user_msg = ChatMessage(user_id=current_user.id, role="user", content=request.message)
-    db.add(user_msg)
-    db.commit()
+        if msg.id != user_msg.id:
+            transcript += f"{msg.role.upper()}: {msg.content}\n\n"
+            
+    full_prompt = f"{transcript}\n\nCURRENT USER MESSAGE: {request.message}"
+    if len(recent_history) <= 1:
+        full_prompt = request.message
     
-    ai_response = await chat_with_ai(request.message, transcript)
+    payload = await AIService.generate_chat_response(current_user, db, full_prompt)
 
-    ai_msg = ChatMessage(user_id=current_user.id, role="ai", content=ai_response)
+    if payload.get("mutations"):
+        for mutation in payload["mutations"]:
+            if mutation["type"] == "UPDATE_TASK":
+                task_id = mutation["task_id"]
+                new_status = mutation["new_status"]
+                
+                assignment = db.query(Assignment).filter(
+                    cast(Assignment.id, String) == str(task_id),
+                    Assignment.user_id == current_user.id
+                ).first()
+                
+                if assignment:
+                    assignment.status = new_status
+                    db.commit()
+
+    ai_msg = ChatMessage(user_id=current_user.id, role="ai", content=payload["reply"])
     db.add(ai_msg)
     db.commit()
     
-    return {"reply": ai_response}
-
+    return payload
 
 @router.get("/chat/history")
 def get_chat_history(

@@ -1,7 +1,7 @@
 import httpx
 from icalendar import Calendar
-from datetime import datetime, timezone
 import uuid
+import re
 
 class ICSParserService:
     
@@ -44,11 +44,24 @@ class ICSParserService:
         cal = Calendar.from_ical(ics_string)
         events = []
         
-        days_map = {0: "Monday", 1: "Tuesday", 2: "Wednesday", 3: "Thursday", 4: "Friday", 5: "Saturday", 6: "Sunday"}
-        
         for component in cal.walk('vevent'):
             summary = str(component.get('summary', 'Class'))
+            description = str(component.get('description', ''))
             location = str(component.get('location', 'TBD'))
+            raw_title = summary.lower()
+            raw_location = location.lower()
+            raw_description = description.lower()
+            
+            search_text = raw_title + " " + raw_location + " " + raw_description
+            
+            if any(kw in search_text for kw in ["seminar", "tutorial", "workshop", "group"]):
+                event_type = "Seminar"
+                
+            elif any(kw in search_text for kw in ["lecture", "theatre", "hall", "auditorium"]):
+                event_type = "Lecture"
+                
+            else:
+                event_type = "Lab"
             
             dtstart = component.get('dtstart')
             dtend = component.get('dtend')
@@ -62,11 +75,15 @@ class ICSParserService:
             if not hasattr(start_dt, 'hour'):
                 continue
                 
+            event_date = start_dt.date().isoformat() if hasattr(start_dt, 'date') else start_dt.isoformat()[:10]
+            clean_title = re.sub(r'^[A-Z0-9-]+\s*-\s*', '', summary)
+            
             events.append({
                 "id": str(uuid.uuid4()),
-                "title": summary,
-                "type": "Lecture",
-                "day": days_map[start_dt.weekday()],
+                "title": clean_title, 
+                "type": event_type,
+                "date": event_date,
+                "day": start_dt.strftime("%A"),
                 "startTime": start_dt.strftime("%H:%M"),
                 "endTime": end_dt.strftime("%H:%M"),
                 "location": location,

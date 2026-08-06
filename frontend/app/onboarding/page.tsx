@@ -91,7 +91,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(236,72,153,0.15),rgba(255,255,255,0))] flex items-center justify-center p-4">
+    <div className="h-screen overflow-y-auto custom-scrollbar bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(236,72,153,0.15),rgba(255,255,255,0))] flex items-center justify-center p-4">
       <div className="max-w-xl w-full bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-8 relative overflow-hidden flex flex-col h-[650px]">
 
         {/* Ambient Glows */}
@@ -141,8 +141,8 @@ export default function OnboardingPage() {
                 key={uni.id || uni.name}
                 onClick={() => setSelectedUni(uni)}
                 className={`w-full text-left px-5 py-4 rounded-xl border transition-all ${selectedUni?.name === uni.name
-                    ? "bg-purple-500/20 border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.15)]"
-                    : "bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/10"
+                  ? "bg-purple-500/20 border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.15)]"
+                  : "bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/10"
                   }`}
               >
                 <div className="flex justify-between items-center">

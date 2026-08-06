@@ -1,20 +1,60 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Link from "next/dist/client/link";
 
+type CalendarEvent = {
+  title: string;
+  start_time: string;
+  end_time?: string | null;
+  location: string;
+};
+
+type DashboardAssignment = {
+  id: number;
+  title: string;
+  module: string;
+  deadline: string;
+};
+
+type DashboardUiSettings = {
+  lms_name?: string;
+  timetable_placeholder?: string;
+  lms_placeholder?: string;
+};
+
+type DashboardData = {
+  user_name?: string;
+  user_email?: string;
+  university_name?: string;
+  triage_prompt?: string;
+  active_assignments?: number;
+  completed_assignments?: number;
+  canvas_linked?: boolean;
+  timetable_linked?: boolean;
+  calendar_events?: CalendarEvent[];
+  upcoming_deadlines?: DashboardAssignment[];
+  ui_settings?: DashboardUiSettings;
+};
+
+type ChatMutation = {
+  type: string;
+  new_status?: string;
+};
+
 export default function Dashboard() {
   const router = useRouter();
-  const [dashboardData, setDashboardData] = useState<any>(null);
+  const searchParams = useSearchParams();
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: string, content: string }[]>([]);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isChatLoading, setIsChatLoading] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(() => searchParams.get("openSettings") === "1");
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
@@ -32,6 +72,51 @@ export default function Dashboard() {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const [lastScrollY, setLastScrollY] = useState(0);
+
+  const handleScroll = (e: React.UIEvent) => {
+    const currentScrollY = e.currentTarget.scrollTop;
+
+    if (currentScrollY > lastScrollY && currentScrollY > 50) {
+      setIsHeaderVisible(false);
+    } else if (currentScrollY < lastScrollY) {
+      setIsHeaderVisible(true);
+    }
+
+    setLastScrollY(currentScrollY);
+  };
+
+  interface Toast {
+    id: number;
+    message: string;
+    type: 'success' | 'info' | 'ai';
+  }
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  const addToast = (message: string, type: 'success' | 'info' | 'ai' = 'ai') => {
+    const id = Date.now();
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4000);
+  };
+
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   useEffect(() => {
     if (hasFetched.current) return;
@@ -57,7 +142,7 @@ export default function Dashboard() {
         }
 
         if (!dashResponse.ok) throw new Error(`HTTP error! status: ${dashResponse.status}`);
-        const data = await dashResponse.json();
+        const data = await dashResponse.json() as DashboardData;
 
         if (!data.university_name) {
           router.push("/onboarding");
@@ -80,12 +165,12 @@ export default function Dashboard() {
             if (historyData.length > 0) {
               setChatHistory(historyData);
             } else {
-              setChatHistory([{ role: "ai", content: data.triage_prompt }]);
+              setChatHistory([{ role: "ai", content: data.triage_prompt ?? "How can I help with your schedule and assignments?" }]);
             }
           }
         } catch (err) {
           console.error("Failed to fetch chat history:", err);
-          setChatHistory([{ role: "ai", content: data.triage_prompt }]);
+          setChatHistory([{ role: "ai", content: data.triage_prompt ?? "How can I help with your schedule and assignments?" }]);
         }
 
       } catch (err) {
@@ -133,14 +218,42 @@ export default function Dashboard() {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`
         },
-        body: JSON.stringify({
-          message: chatInput,
-          context: dashboardData.triage_prompt
-        }),
+        body: JSON.stringify({ message: chatInput, context: "Live data managed by backend" })
       });
 
-      const data = await response.json();
-      setChatHistory((prev) => [...prev, { role: "ai", content: data.reply }]);
+      if (!response.ok) throw new Error("Chat failed");
+
+      const data = await response.json() as { reply: string; mutations?: ChatMutation[] };
+
+      setChatHistory(prev => [...prev, { role: "ai", content: data.reply }]);
+
+      if (data.mutations && data.mutations.length > 0) {
+        data.mutations.forEach((mutation) => {
+          if (mutation.type === "UPDATE_TASK") {
+
+            const statusMap: Record<string, string> = {
+              'todo': 'To Do',
+              'in-progress': 'In Progress',
+              'completed': 'Completed'
+            };
+
+            const statusKey = mutation.new_status;
+            const readableStatus = statusKey ? statusMap[statusKey] || statusKey : "the task";
+
+            addToast(`AI Agent moved a task to ${readableStatus}`, 'ai');
+
+            setDashboardData((prev) => {
+              if (!prev) return prev;
+              const isCompleting = mutation.new_status === "completed";
+              return {
+                ...prev,
+                active_assignments: isCompleting ? Math.max(0, (prev.active_assignments ?? 0) - 1) : (prev.active_assignments ?? 0),
+                completed_assignments: isCompleting ? (prev.completed_assignments ?? 0) + 1 : (prev.completed_assignments ?? 0)
+              };
+            });
+          }
+        });
+      }
     } catch (e) {
       console.error("Chat failed:", e);
     } finally {
@@ -159,11 +272,11 @@ export default function Dashboard() {
       });
 
       if (response.ok) {
-        setDashboardData((prev: any) => ({
+        setDashboardData((prev) => ({
           ...prev,
-          upcoming_deadlines: prev.upcoming_deadlines.filter((a: any) => a.id !== assignmentId),
-          active_assignments: prev.active_assignments - 1,
-          completed_assignments: prev.completed_assignments + 1,
+          upcoming_deadlines: prev?.upcoming_deadlines?.filter((a) => a.id !== assignmentId) ?? [],
+          active_assignments: (prev?.active_assignments ?? 0) - 1,
+          completed_assignments: (prev?.completed_assignments ?? 0) + 1,
         }));
       }
     } catch (error) {
@@ -250,8 +363,8 @@ export default function Dashboard() {
       setIsOtpModalOpen(false);
       setVerificationCode("");
       setOtpPurpose(null);
-    } catch (error: any) {
-      setOtpError(error.message);
+    } catch (error) {
+      setOtpError(error instanceof Error ? error.message : "An unexpected error occurred");
     }
   };
 
@@ -263,9 +376,9 @@ export default function Dashboard() {
       const token = localStorage.getItem("flowstudy_token");
       const response = await fetch("http://localhost:8000/api/v1/users/settings/ics-links", {
         method: "PATCH",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}` 
+          "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify({
           canvas_ics_url: canvasUrl !== "" ? canvasUrl : null,
@@ -276,10 +389,10 @@ export default function Dashboard() {
       if (!response.ok) throw new Error("Failed to save links");
 
       setSaveSuccess(true);
-      setDashboardData((prev: any) => ({
+      setDashboardData((prev) => ({
         ...prev,
-        canvas_linked: canvasUrl !== "" ? true : prev.canvas_linked,
-        timetable_linked: timetableUrl !== "" ? true : prev.timetable_linked
+        canvas_linked: canvasUrl !== "" ? true : prev?.canvas_linked,
+        timetable_linked: timetableUrl !== "" ? true : prev?.timetable_linked
       }));
 
       fetch("http://localhost:8000/api/v1/dashboard/", {
@@ -287,7 +400,7 @@ export default function Dashboard() {
       }).then(res => res.json()).then(data => {
         setDashboardData(data);
       });
-      
+
       setTimeout(() => {
         setSaveSuccess(false);
       }, 3000);
@@ -300,16 +413,28 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(236,72,153,0.15),rgba(255,255,255,0))] text-gray-100 p-4 md:p-8 font-sans flex flex-col justify-center">
+    (() => {
+      const calendarEvents = dashboardData?.calendar_events ?? [];
+      const upcomingDeadlines = dashboardData?.upcoming_deadlines ?? [];
 
+      return (
+    <div
+      className="h-screen overflow-y-auto custom-scrollbar bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(236,72,153,0.15),rgba(255,255,255,0))] text-gray-100 p-4 md:p-8 font-sans flex flex-col justify-start"
+      onScroll={handleScroll}
+    >
       {/* ========================================= */}
-      {/* GLOBAL DASHBOARD HEADER                     */}
+      {/*         GLOBAL DASHBOARD HEADER           */}
       {/* ========================================= */}
-      <header className="max-w-7xl mx-auto w-full flex justify-between items-center mb-6 relative z-10">
+      <header className={`px-6 py-4 flex justify-between items-center gap-4 border-b border-white/5 bg-slate-900/50 backdrop-blur-md sticky top-0 z-40 shadow-lg rounded-3xl mb-8 flex-shrink-0 transition-all duration-300 ease-in-out hover:shadow-2xl hover:bg-slate-900/70 hover:border-white/10
+        ${isHeaderVisible ? 'translate-y-0' : '-translate-y-[150%] opacity-0'}`}
+      >
         <div className="flex items-center gap-4">
           {/* Hamburger Menu Button */}
           <button
-            onClick={() => setIsNavOpen(true)}
+            onClick={(e) => { 
+              e.stopPropagation(); 
+              setIsNavOpen(true); 
+            }}
             className="p-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-colors text-gray-300 hover:text-white shadow-lg"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -364,96 +489,101 @@ export default function Dashboard() {
                 </button>
 
                 {/* Account Menu */}
-                <div className="relative">
-                  <button
-                    onClick={() => setIsAccountMenuOpen(!isAccountMenuOpen)}
-                    className="p-2 text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all"
-                  >
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                  </button>
+                <div ref={dropdownRef} className="relative">
+                  <div className="relative">
+                    <button
+                      onClick={(e) => { 
+                        e.stopPropagation(); 
+                        setIsAccountMenuOpen(!isAccountMenuOpen); 
+                      }}
+                      className="p-2 text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all"
+                    >
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                    </button>
 
-                  {isAccountMenuOpen && (
-                    <div className="absolute right-0 mt-3 w-72 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl z-50 overflow-hidden flex flex-col">
+                    {isAccountMenuOpen && (
+                      <div className="absolute right-0 mt-3 w-72 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl z-50 overflow-hidden flex flex-col">
 
-                      {/* Profile Info */}
-                      <div className="p-5 border-b border-white/10 bg-white/5">
-                        <h4 className="text-sm font-bold text-white truncate">{dashboardData?.user_name || "Student"}</h4>
-                        <p className="text-xs text-gray-400 truncate mt-0.5">{dashboardData?.user_email || "student@university.ac.uk"}</p>
-                      </div>
+                        {/* Profile Info */}
+                        <div className="p-5 border-b border-white/10 bg-white/5">
+                          <h4 className="text-sm font-bold text-white truncate">{dashboardData?.user_name || "Student"}</h4>
+                          <p className="text-xs text-gray-400 truncate mt-0.5">{dashboardData?.user_email || "student@university.ac.uk"}</p>
+                        </div>
 
-                      {/* Integration Status */}
-                      <div className="p-5 border-b border-white/10">
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">Integrations</p>
-                        <div className="space-y-3.5">
-                          <div className="flex justify-between items-center">
-                            <span className="text-sm text-gray-300">University</span>
-                            <span className="text-xs font-semibold text-white bg-white/10 px-2.5 py-1 rounded-md truncate max-w-[130px]" title={dashboardData?.university_name}>
-                              {dashboardData?.university_name || "None"}
-                            </span>
-                          </div>
-
-                          <div className="flex justify-between items-center">
-                            <span className="text-sm text-gray-300">{dashboardData?.ui_settings?.lms_name || "LMS"} Sync</span>
-                            {dashboardData?.canvas_linked ? (
-                              <span className="flex items-center gap-1.5 text-xs font-bold text-green-400 uppercase tracking-wide">
-                                <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></span> Active
+                        {/* Integration Status */}
+                        <div className="p-5 border-b border-white/10">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">Integrations</p>
+                          <div className="space-y-3.5">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-gray-300">University</span>
+                              <span className="text-xs font-semibold text-white bg-white/10 px-2.5 py-1 rounded-md truncate max-w-[130px]" title={dashboardData?.university_name}>
+                                {dashboardData?.university_name || "None"}
                               </span>
-                            ) : (
-                              <span className="flex items-center gap-1.5 text-xs font-bold text-red-400 uppercase tracking-wide">
-                                <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span> Missing
-                              </span>
-                            )}
-                          </div>
+                            </div>
 
-                          <div className="flex justify-between items-center">
-                            <span className="text-sm text-gray-300">Timetable Sync</span>
-                            {dashboardData?.timetable_linked ? (
-                              <span className="flex items-center gap-1.5 text-xs font-bold text-green-400 uppercase tracking-wide">
-                                <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></span> Active
-                              </span>
-                            ) : (
-                              <span className="flex items-center gap-1.5 text-xs font-bold text-red-400 uppercase tracking-wide">
-                                <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span> Missing
-                              </span>
-                            )}
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-gray-300">{dashboardData?.ui_settings?.lms_name || "LMS"} Sync</span>
+                              {dashboardData?.canvas_linked ? (
+                                <span className="flex items-center gap-1.5 text-xs font-bold text-green-400 uppercase tracking-wide">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></span> Active
+                                </span>
+                              ) : (
+                                <span className="flex items-center gap-1.5 text-xs font-bold text-red-400 uppercase tracking-wide">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span> Missing
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-gray-300">Timetable Sync</span>
+                              {dashboardData?.timetable_linked ? (
+                                <span className="flex items-center gap-1.5 text-xs font-bold text-green-400 uppercase tracking-wide">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></span> Active
+                                </span>
+                              ) : (
+                                <span className="flex items-center gap-1.5 text-xs font-bold text-red-400 uppercase tracking-wide">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span> Missing
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      {/* Actions */}
-                      <div className="p-2 flex flex-col gap-1">
-                        <button
-                          onClick={() => {
-                            setEditName(dashboardData?.user_name || "");
-                            setEditEmail(dashboardData?.user_email || "");
-                            setIsEditProfileOpen(true);
-                            setIsAccountMenuOpen(false);
-                          }}
-                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
-                        >
-                          Edit Profile
-                        </button>
-                        <button
-                          onClick={handleLogout}
-                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
-                        >
-                          Sign Out
-                        </button>
-                        <div className="h-px bg-white/10 my-1 mx-2"></div>
-                        <button
-                          onClick={() => {
-                            setIsDeleteAccountOpen(true);
-                            setIsAccountMenuOpen(false);
-                          }}
-                          className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-colors"
-                        >
-                          Delete Account
-                        </button>
+                        {/* Actions */}
+                        <div className="p-2 flex flex-col gap-1">
+                          <button
+                            onClick={() => {
+                              setEditName(dashboardData?.user_name || "");
+                              setEditEmail(dashboardData?.user_email || "");
+                              setIsEditProfileOpen(true);
+                              setIsAccountMenuOpen(false);
+                            }}
+                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
+                          >
+                            Edit Profile
+                          </button>
+                          <button
+                            onClick={handleLogout}
+                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
+                          >
+                            Sign Out
+                          </button>
+                          <div className="h-px bg-white/10 my-1 mx-2"></div>
+                          <button
+                            onClick={() => {
+                              setIsDeleteAccountOpen(true);
+                              setIsAccountMenuOpen(false);
+                            }}
+                            className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-colors"
+                          >
+                            Delete Account
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -536,12 +666,12 @@ export default function Dashboard() {
             <div className="bg-white/5 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-5 flex-1 flex flex-col min-h-0 overflow-hidden">
               <h3 className="text-sm font-bold text-gray-100 mb-4 flex items-center justify-between shrink-0">
                 Upcoming Classes
-                <span className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] px-2 py-0.5 rounded-full font-medium">LJMU Timetable</span>
+                <span className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] px-2 py-0.5 rounded-full font-medium">Uni Timetable</span>
               </h3>
               <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
-                {dashboardData?.calendar_events?.length > 0 ? (
+                {calendarEvents.length > 0 ? (
                   <ul className="space-y-3">
-                    {dashboardData.calendar_events.map((event: any, idx: number) => {
+                    {calendarEvents.map((event: CalendarEvent, idx: number) => {
                       const startDate = new Date(event.start_time);
                       const endDate = event.end_time ? new Date(event.end_time) : null;
                       const timeString = endDate
@@ -579,12 +709,12 @@ export default function Dashboard() {
             <div className="bg-white/5 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-5 flex-1 flex flex-col min-h-0 overflow-hidden">
               <h3 className="text-sm font-bold text-gray-100 mb-4 flex items-center justify-between shrink-0">
                 Upcoming Deadlines
-                <span className="bg-pink-500/20 text-pink-300 border border-pink-500/30 text-[10px] px-2 py-0.5 rounded-full font-medium">Canvas Sync</span>
+                <span className="bg-pink-500/20 text-pink-300 border border-pink-500/30 text-[10px] px-2 py-0.5 rounded-full font-medium">LMS Sync</span>
               </h3>
               <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
-                {dashboardData?.upcoming_deadlines?.length > 0 ? (
+                {upcomingDeadlines.length > 0 ? (
                   <ul className="space-y-3">
-                    {dashboardData.upcoming_deadlines.map((assignment: any, idx: number) => {
+                    {upcomingDeadlines.map((assignment: DashboardAssignment, idx: number) => {
                       const dueDate = new Date(assignment.deadline);
                       const isOverdue = dueDate < new Date();
 
@@ -907,6 +1037,42 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+      {/* Global Glassmorphism Toast Container */}
+      <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3 pointer-events-none">
+        {toasts.map(toast => (
+          <div
+            key={toast.id}
+            className={`flex items-center gap-3 px-4 py-3 rounded-2xl border backdrop-blur-xl shadow-[0_8px_30px_rgba(0,0,0,0.4)] pointer-events-auto animate-[slideIn_0.3s_ease-out] transition-all
+              ${toast.type === 'ai'
+                ? 'bg-purple-900/40 border-purple-500/30 text-purple-100'
+                : toast.type === 'success'
+                  ? 'bg-green-900/40 border-green-500/30 text-green-100'
+                  : 'bg-blue-900/40 border-blue-500/30 text-blue-100'
+              }`}
+          >
+            {/* Glowing Icon */}
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-inner
+              ${toast.type === 'ai'
+                ? 'bg-purple-500/20 text-purple-400 shadow-purple-500/20'
+                : toast.type === 'success'
+                  ? 'bg-green-500/20 text-green-400 shadow-green-500/20'
+                  : 'bg-blue-500/20 text-blue-400 shadow-blue-500/20'
+              }`}>
+              {toast.type === 'ai' ? (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>
+              ) : toast.type === 'success' ? (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+              ) : (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+              )}
+            </div>
+
+            <p className="text-sm font-semibold tracking-wide pr-2">{toast.message}</p>
+          </div>
+        ))}
+      </div>
     </div>
+      );
+    })()
   );
 }
