@@ -9,6 +9,9 @@ class UserCreate(UserBase):
 class UserResponse(UserBase):
     id: int
     is_active: bool
+    level: int
+    xp: int
+    theme: str
 
     class Config:
         from_attributes = True

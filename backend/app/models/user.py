@@ -16,3 +16,6 @@ class User(Base):
     university_name = Column(String, nullable=True)
     reset_otp = Column(String, nullable=True)
     reset_otp_expiry = Column(Integer, nullable=True)
+    level = Column(Integer, default=1)
+    xp = Column(Integer, default=0)
+    theme = Column(String, default="default")

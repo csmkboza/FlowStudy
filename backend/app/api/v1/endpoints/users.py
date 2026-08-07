@@ -7,6 +7,7 @@ from app.models.user import User
 from app.models.assignment import Assignment
 from app.models.database import ChatMessage
 from app.core.security import get_password_hash
+from app.core.email_validation import ensure_university_email
 from app.db.database import get_db
 from app.api.deps import get_current_user
 from app.core.universities import UK_UNIVERSITIES
@@ -17,6 +18,7 @@ router = APIRouter()
 
 @router.post("/", response_model=user_schema.UserResponse, status_code=status.HTTP_201_CREATED)
 def create_user(user_in: user_schema.UserCreate, db: Session = Depends(get_db)):
+    ensure_university_email(user_in.email)
     if db.query(User).filter(User.email == user_in.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
     hashed_password = get_password_hash(user_in.password)
@@ -86,6 +88,8 @@ def request_edit_account(
     current_user: User = Depends(get_current_user)
 ):
     target_email = data.email if data.email else current_user.email
+    if data.email:
+        ensure_university_email(data.email)
     
     EmailService.create_and_send_otp(db, target_email, "edit_account")
     return {"message": f"OTP sent to {target_email}"}
@@ -97,6 +101,8 @@ def update_user_info(
     current_user: User = Depends(get_current_user)
 ):
     target_email = data.email if data.email else current_user.email
+    if data.email:
+        ensure_university_email(data.email)
     
     otp_record = db.query(OTPCode).filter(
         OTPCode.email == target_email,
@@ -146,3 +152,52 @@ def delete_user_account(
     db.delete(current_user)
     db.commit()
     return {"message": "Account and all associated data permanently deleted"}
+
+@router.get("/me", response_model=user_schema.UserResponse)
+def get_user_profile(current_user: User = Depends(get_current_user)):
+    return current_user
+
+class XPSaveRequest(BaseModel):
+    xp_gained: int
+
+def get_rank_title(level: int) -> str:
+    if level < 5:
+        return "Novice"
+    elif level < 10:
+        return "Scholar"
+    elif level < 20:
+        return "Architect"
+    elif level < 35:
+        return "Grand Master"
+    else:
+        return "Void Walker"
+
+@router.put("/xp")
+def save_user_xp(
+    request: XPSaveRequest, 
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Adds earned XP to the user. Automatically levels them up if they pass the threshold.
+    Threshold formula: Next Level = Current Level * 100 XP.
+    """
+    
+    current_user.xp += request.xp_gained
+    
+    while True:
+        xp_needed_for_next_level = current_user.level * 100
+        if current_user.xp >= xp_needed_for_next_level:
+            current_user.xp -= xp_needed_for_next_level
+            current_user.level += 1
+        else:
+            break
+            
+    db.commit()
+    db.refresh(current_user)
+    
+    return {
+        "level": current_user.level, 
+        "xp": current_user.xp, 
+        "title": get_rank_title(current_user.level)
+    }
