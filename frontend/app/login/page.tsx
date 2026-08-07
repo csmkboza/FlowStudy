@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -34,82 +35,120 @@ export default function LoginPage() {
 
       const data = await response.json();
 
+      // Standardize token storage
       localStorage.setItem("flowstudy_token", data.access_token);
+      localStorage.setItem("token", data.access_token);
 
       router.push("/dashboard");
 
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An unexpected error occurred during authentication.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(236,72,153,0.15),rgba(255,255,255,0))] flex items-center justify-center p-4">      <div className="max-w-md w-full bg-white/5 backdrop-blur-xl border border-white/10 shadow-2xl rounded-3xl p-8 relative overflow-hidden">
-      <div className="absolute -top-20 -right-20 w-40 h-40 bg-purple-500/20 rounded-full blur-3xl"></div>
+    <div className="min-h-screen overflow-y-auto custom-scrollbar bg-theme-main flex items-center justify-center p-6 relative overflow-hidden transition-colors duration-500">
+      
+      {/* Dynamic Ambient Background Layer */}
+      <div className="theme-effect-bg"></div>
+      
+      {/* Decorative Glows */}
+      <div className="absolute top-1/4 right-1/3 w-[500px] h-[500px] bg-theme-primary/10 rounded-full blur-[120px] pointer-events-none -z-10"></div>
+      <div className="absolute bottom-1/4 left-1/4 w-[400px] h-[400px] bg-theme-primary/5 rounded-full blur-[100px] pointer-events-none -z-10"></div>
 
-      <div className="relative z-10 text-center mb-8">
-        <h2 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-purple-400">
-          FlowStudy
-        </h2>
-        <p className="text-sm text-gray-400 mt-2">Sign in to your academic command center</p>
-      </div>
-
-      <form onSubmit={handleLogin} className="space-y-5 relative z-10">
-        {error && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm text-center">
-            {error}
+      <div className="w-full max-w-md p-8 sm:p-10 glass-panel animate-fade-in-up">
+        
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-theme-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-6 border border-theme-primary/20 shadow-inner">
+            <svg className="w-8 h-8 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
           </div>
-        )}
-
-        <div>
-          <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">Email Address</label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
-            placeholder="username@university.ac.uk"
-          />
+          <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight mb-3">
+            FlowStudy
+          </h1>
+          <p className="text-theme-muted text-sm font-medium leading-relaxed">
+            Sign in to your academic command center.
+          </p>
         </div>
 
-        <div>
-          <div className="flex justify-between items-center mb-1">
-            <label className="block text-sm font-medium text-gray-300">Password</label>
-            <Link
-              href="/forgot-password"
-              className="text-xs text-purple-400 hover:text-purple-300 transition-colors hover:underline"
-            >
-              Forgot password?
-            </Link>
+        <form onSubmit={handleLogin} className="flex flex-col gap-6">
+          {/* Error Alert */}
+          {error && (
+            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
+              <svg className="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+              {error}
+            </div>
+          )}
+
+          {/* Email Input */}
+          <div>
+            <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Email Address</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <svg className="h-5 w-5 text-theme-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" /></svg>
+              </div>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-black/20 border border-theme-border text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner"
+                placeholder="username@university.ac.uk"
+              />
+            </div>
           </div>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl bg-black/30 border border-white/10 text-white focus:outline-none focus:border-purple-500/50 transition-colors"
-            placeholder="••••••••"
-          />
+
+          {/* Password Input */}
+          <div>
+            <div className="flex justify-between items-center mb-2">
+              <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider">Password</label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-theme-primary hover:text-theme-text transition-colors"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <svg className="h-5 w-5 text-theme-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+              </div>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-black/20 border border-theme-border text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner"
+                placeholder="••••••••"
+              />
+            </div>
+          </div>
+
+          {/* Submit Button */}
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full py-4 mt-2 rounded-xl bg-theme-primary hover:opacity-90 text-white font-bold transition-all shadow-xp-glow disabled:opacity-50 disabled:grayscale active:scale-[0.98] flex justify-center items-center gap-2"
+          >
+            {isLoading ? (
+              <>
+                <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                Authenticating...
+              </>
+            ) : "Sign In"}
+          </button>
+        </form>
+
+        <div className="mt-8 text-center border-t border-theme-border pt-6">
+          <p className="text-sm font-medium text-theme-muted">
+            Don&apos;t have an account? <Link href="/register" className="text-theme-primary hover:text-theme-text transition-colors font-semibold ml-1">Register here</Link>
+          </p>
         </div>
-
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full py-3.5 mt-2 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white text-sm font-bold rounded-xl shadow-lg transition-all disabled:opacity-50"
-        >
-          {isLoading ? "Authenticating..." : "Sign In"}
-        </button>
-      </form>
-
-      <div className="mt-6 text-center relative z-10">
-        <p className="text-sm text-gray-400">
-          Don't have an account? <Link href="/register" className="text-purple-400 hover:text-purple-300 font-semibold">Register here</Link>
-        </p>
       </div>
-    </div>
     </div>
   );
 }

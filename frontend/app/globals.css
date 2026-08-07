@@ -1,39 +1,190 @@
-@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Montserrat:wght@500;700&family=Quicksand:wght@500;700&family=Fira+Code:wght@500;700&display=swap');
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
+
+@layer utilities {
+  .animate-fade-in-up {
+    animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    opacity: 0;
+  }
+  .animate-showcase {
+    animation: showcase-enter 8s ease-in-out infinite;
+  }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes slideIn {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
 }
 
+@keyframes showcase-enter {
+  0% { opacity: 0; transform: translateY(8px); }
+  10% { opacity: 1; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0; transform: translateY(-8px); }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+
 /* ========================================= */
 /* Cross-Browser Glowing Glass Scrollbar     */
 /* ========================================= */
-
 .custom-scrollbar {
-  /* Firefox Support */
   scrollbar-width: thin;
-  scrollbar-color: rgba(168, 85, 247, 0.6) rgba(0, 0, 0, 0.2);
+  scrollbar-color: var(--primary-color) rgba(0, 0, 0, 0.2);
+}
+.custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.1); border-radius: 10px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: var(--primary-color); border-radius: 10px; opacity: 0.5;}
+
+/* ========================================= */
+/* Dynamic Gamification Themes               */
+/* ========================================= */
+@theme {
+  --color-theme-main: var(--bg-main);
+  --color-theme-panel: var(--panel-bg);
+  --color-theme-primary: var(--primary-color);
+  --color-theme-accent: var(--accent-color);
+  --color-theme-text: var(--text-color);
+  --color-theme-muted: var(--muted-color);
+  --color-theme-border: var(--border-color);
+  
+  --radius-theme: var(--ui-radius);
+  --background-image-xp-gradient: var(--xp-fill);
+  --shadow-xp-glow: var(--xp-glow);
 }
 
-/* WebKit Support (Chrome, Safari, Edge) */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+@layer base {
+  /* 1. Default (Glassmorphism) */
+  :root, [data-theme="default"] {
+    --bg-main: #0f172a;
+    --panel-bg: rgba(30, 41, 59, 0.7);
+    --primary-color: #a855f7;
+    --accent-color: #ec4899;
+    --text-color: #f8fafc;
+    --muted-color: #9ca3af;
+    --border-color: rgba(255, 255, 255, 0.15);
+    --xp-fill: linear-gradient(to right, #a855f7, #ec4899);
+    --xp-glow: 0 0 10px rgba(236, 72, 153, 0.5);
+    --ui-radius: 1.5rem;
+    --font-primary: system-ui, -apple-system, sans-serif;
+    --glass-shadow: 0 24px 80px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 48px rgba(255, 255, 255, 0.05);
+    --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(30, 41, 59, 0.28) 100%);
+  }
+
+  /* 2. Ice (Arctic Frost) */
+  [data-theme="ice"] {
+    --bg-main: #020617; 
+    --panel-bg: rgba(14, 165, 233, 0.15); 
+    --primary-color: #38bdf8; 
+    --accent-color: #818cf8; 
+    --text-color: #f0f9ff;
+    --muted-color: #7dd3fc;
+    --border-color: rgba(56, 189, 248, 0.3);
+    --xp-fill: linear-gradient(to right, #38bdf8, #818cf8);
+    --xp-glow: 0 0 15px rgba(56, 189, 248, 0.6);
+    --ui-radius: 0.5rem;
+    --font-primary: 'Montserrat', sans-serif;
+    --glass-shadow: 0 24px 80px rgba(2, 6, 23, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 48px rgba(56, 189, 248, 0.05);
+    --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, transparent 100%);
+  }
+
+  /* 3. Sakura (Cherry Blossom) */
+  [data-theme="sakura"] {
+    --bg-main: #fff0f5; 
+    --panel-bg: rgba(255, 255, 255, 0.6);
+    --primary-color: #ffb7c5; 
+    --accent-color: #ff8da1; 
+    --text-color: #4a4a4a; 
+    --muted-color: #7a7a7a;
+    --border-color: rgba(255, 183, 197, 0.6);
+    --xp-fill: linear-gradient(to right, #ffb7c5, #ff8da1);
+    --xp-glow: 0 4px 14px rgba(255, 183, 197, 0.4);
+    --ui-radius: 2rem;
+    --font-primary: 'Quicksand', sans-serif;
+    --glass-shadow: 0 24px 80px rgba(255, 183, 197, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 48px rgba(255, 255, 255, 0.4);
+    --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.1) 100%);
+  }
+
+  /* 4. Amber (Cyber Terminal) */
+  [data-theme="amber"] {
+    --bg-main: #050200; 
+    --panel-bg: rgba(20, 10, 0, 0.8);
+    --primary-color: #ffb000;
+    --accent-color: #ff6600;
+    --text-color: #ffb000; 
+    --muted-color: #b37700;
+    --border-color: rgba(255, 176, 0, 0.4);
+    --xp-fill: #ffb000;
+    --xp-glow: 0 0 15px rgba(255, 176, 0, 0.8);
+    --ui-radius: 0.25rem;
+    --font-primary: 'Fira Code', monospace;
+    --glass-shadow: 0 24px 80px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 176, 0, 0.2), inset 0 0 48px rgba(255, 176, 0, 0.05);
+    --glass-highlight: linear-gradient(180deg, rgba(255, 176, 0, 0.1) 0%, transparent 100%);
+  }
+
+  /* Global Assignments */
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-color);
+    font-family: var(--font-primary);
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+
+  * { cursor: url('/cursor.svg') 2 2, auto; }
+  button, a, input, select, [role="button"] { cursor: url('/pointer.svg') 12 4, pointer; }
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 10px;
+/* ========================================= */
+/* Universal Premium Glassmorphism Component */
+/* ========================================= */
+@layer components {
+  .glass-panel {
+    background-color: var(--panel-bg);
+    background-image: var(--glass-highlight);
+    backdrop-filter: blur(64px) saturate(190%);
+    -webkit-backdrop-filter: blur(64px) saturate(190%);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--glass-shadow);
+    border-radius: var(--ui-radius);
+  }
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(168, 85, 247, 0.6);
-  border-radius: 10px;
-  box-shadow: inset 0 0 4px rgba(255, 255, 255, 0.3), 0 0 10px rgba(168, 85, 247, 0.5);
+/* ========================================= */
+/* Theme Background Effects                  */
+/* ========================================= */
+.theme-effect-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: all 0.4s ease;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(168, 85, 247, 0.9);
-  box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.5), 0 0 15px rgba(168, 85, 247, 0.8);
+[data-theme="default"] .theme-effect-bg {
+  background-image: linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+  background-size: 4rem 4rem;
+  mask-image: radial-gradient(ellipse 60% 50% at 50% 0%, #000 70%, transparent 100%);
+}
+
+[data-theme="ice"] .theme-effect-bg {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.15) 1px, transparent 1px);
+  background-size: 30px 30px;
+  background-position: 0 0, 15px 15px;
+  box-shadow: inset 0 0 100px rgba(56, 189, 248, 0.1);
+}
+
+[data-theme="sakura"] .theme-effect-bg {
+  background-image: radial-gradient(#ff8da1 2px, transparent 2px);
+  background-size: 30px 30px;
+  opacity: 0.2;
+}
+
+[data-theme="amber"] .theme-effect-bg {
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+  background-size: 100% 4px, 3px 100%;
 }

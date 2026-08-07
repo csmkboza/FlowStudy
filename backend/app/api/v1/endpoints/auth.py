@@ -5,6 +5,7 @@ from pydantic import BaseModel, EmailStr
 from app.db.database import get_db
 from app.models.user import User
 from app.core.security import verify_password, create_access_token, get_password_hash
+from app.core.email_validation import ensure_university_email
 from app.services.email import EmailService
 from app.models.otp import OTPCode
 from app.schemas import user as user_schema
@@ -35,6 +36,7 @@ def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = 
 
 @router.post("/register", status_code=status.HTTP_202_ACCEPTED)
 def request_registration(user_in: user_schema.UserCreate, db: Session = Depends(get_db)):
+    ensure_university_email(user_in.email)
     existing_user = db.query(User).filter(User.email == user_in.email).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -45,6 +47,7 @@ def request_registration(user_in: user_schema.UserCreate, db: Session = Depends(
 
 @router.post("/verify-registration", response_model=user_schema.UserResponse, status_code=status.HTTP_201_CREATED)
 def verify_registration(payload: user_schema.VerifyRegistration, db: Session = Depends(get_db)):
+    ensure_university_email(payload.email)
     existing_user = db.query(User).filter(User.email == payload.email).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
