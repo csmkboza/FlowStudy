@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { caveat } from "../lib/fonts";
 
 export default function HomePage() {
   const [isClient, setIsClient] = useState(false);
@@ -15,13 +14,14 @@ export default function HomePage() {
 
   useEffect(() => {
     setIsClient(true);
-    const activeTheme = document.documentElement.getAttribute('data-theme') || 'default';
+    // Read directly from the persistent localStorage set by layout.tsx
+    const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
     setCurrentTheme(activeTheme);
 
     const onMove = (ev: MouseEvent) => {
       targetPos.current.x = ev.clientX;
       targetPos.current.y = ev.clientY;
-      if (blobRef.current) blobRef.current.style.opacity = '1';
+      if (blobRef.current) blobRef.current.style.opacity = '0.35'; // Dimmed ambient mouse tracking glow
     };
 
     window.addEventListener("mousemove", onMove);
@@ -76,6 +76,12 @@ export default function HomePage() {
     };
   }, []);
 
+  const changeTheme = (themeId: string) => {
+    setCurrentTheme(themeId);
+    document.documentElement.setAttribute('data-theme', themeId);
+    localStorage.setItem('flowstudy_theme', themeId);
+  };
+
   return (
     <div className="min-h-screen bg-theme-main text-theme-text font-sans overflow-hidden relative transition-colors duration-500">
 
@@ -100,16 +106,22 @@ export default function HomePage() {
 
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-theme-primary/20 rounded-full blur-[120px] pointer-events-none z-0"></div>
+      
+      {/* Dimmed the background glow from bg-theme-primary/20 to bg-theme-primary/10 */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-theme-primary/10 rounded-full blur-[120px] pointer-events-none z-0 transition-colors duration-500"></div>
 
       {/* Navigation */}
       <nav className="max-w-7xl mx-auto px-6 py-6 flex justify-between items-center relative z-40">
-        <div className={`${caveat.className} text-3xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight hover:scale-105 transition-transform cursor-pointer`}>
+        <Link 
+          href="/" 
+          style={{ fontFamily: "'Caveat', cursive" }} 
+          className="text-4xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight hover:scale-105 transition-transform"
+        >
           FlowStudy⠀
-        </div>
+        </Link>
         
         <div className="flex items-center gap-4 sm:gap-6">
-          <div className="hidden md:flex items-center gap-3 mr-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.18)] ring-1 ring-white/5">
+          <div className="hidden md:flex items-center gap-3 mr-2 px-4 py-2 rounded-full bg-theme-text/5 border border-theme-text/10 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.18)] ring-1 ring-theme-text/5">
             <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" className="text-theme-muted hover:text-theme-primary transition-colors">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
             </a>
@@ -127,7 +139,7 @@ export default function HomePage() {
           </Link>
           <Link
             href="/register"
-            className="px-6 py-2.5 text-sm font-bold bg-theme-primary text-white rounded-theme backdrop-blur-md transition-all shadow-xp-glow hover:opacity-90 active:scale-95"
+            className="px-6 py-2.5 text-sm font-bold bg-theme-primary text-btn rounded-theme backdrop-blur-md transition-all shadow-xp-glow hover:opacity-90 active:scale-95"
           >
             Get Started
           </Link>
@@ -147,30 +159,52 @@ export default function HomePage() {
       {/* Hero Section */}
       <main className="max-w-7xl mx-auto px-6 pt-16 md:pt-24 pb-32 text-center relative z-20">
         <div className="relative animate-fade-in-up">
-          <div className="w-32 h-32 md:w-48 md:h-48 bg-xp-gradient rounded-theme shadow-xp-glow mx-auto mb-8 overflow-hidden p-1">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 100 100"
-              width="100%"
-              height="100%"
-              preserveAspectRatio="xMidYMid meet"
-              role="img"
-              className="w-full h-full bg-theme-main rounded-theme"
-            >
+          <div className="w-32 h-32 md:w-48 md:h-48 bg-xp-gradient rounded-theme shadow-xp-glow mx-auto mb-8 overflow-hidden p-[3px]">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
               <defs>
-                <clipPath id="glass-edge">
-                  <rect x="5" y="5" width="90" height="90" rx="20" ry="20" />
-                </clipPath>
+                <style>
+                  {`
+                    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap');
+                    .glass-bg {
+                      fill: var(--bg-main);
+                      stroke: var(--border-color);
+                      stroke-width: 2;
+                    }
+                    .chalk-text {
+                      font-family: 'Caveat', cursive;
+                      font-size: 64px;
+                      font-weight: 700;
+                      fill: var(--primary-color);
+                      letter-spacing: -2px;
+                    }
+                    .glow {
+                      filter: drop-shadow(0px 0px 8px var(--primary-color));
+                    }
+                  `}
+                </style>
+                
+                {/* Soft gradient mask for smooth right-edge fade */}
+                <linearGradient id="fadeEdge" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="60%" stopColor="white" />
+                  <stop offset="100%" stopColor="transparent" />
+                </linearGradient>
+                <mask id="edgeMask">
+                  <rect x="0" y="0" width="100" height="100" fill="url(#fadeEdge)" />
+                </mask>
               </defs>
-              <g clipPath="url(#glass-edge)">
-                <text x="12" y="66" className={caveat.className} style={{ fontSize: '58px', fill: 'var(--primary-color)', letterSpacing: '2px', filter: 'drop-shadow(0px 0px 8px var(--primary-color))' }}>
+
+              {/* Dynamic radius perfectly interpolates between outer border and inner shape */}
+              <rect x="5" y="5" width="90" height="90" className="glass-bg rounded-[calc(var(--ui-radius)*0.85)]" style={{ transition: 'all 0.5s ease', rx: 'calc(var(--ui-radius) * 0.85)', ry: 'calc(var(--ui-radius) * 0.85)' }} />
+              
+              <g mask="url(#edgeMask)">
+                <text x="4" y="85" className="chalk-text glow" style={{ transition: 'fill 0.5s ease, filter 0.5s ease' }}>
                   flow
                 </text>
               </g>
             </svg>
           </div>
           
-          <div className="inline-flex items-center gap-3 px-4 py-2 !rounded-full glass-panel mb-8 hover:border-theme-primary/50 transition-all cursor-default hover:scale-105 duration-300 hover:brightness-110">
+          <div className="inline-flex items-center gap-3 px-4 py-2 !rounded-full glass-panel mb-8 hover:border-theme-primary/50 transition-all hover:scale-105 duration-300 hover:brightness-110">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
@@ -178,7 +212,7 @@ export default function HomePage() {
             <span className="text-xs font-bold text-theme-muted tracking-widest uppercase">The Gamified Engine is Live</span>
           </div>
 
-          <h1 className={`${caveat.className} text-5xl md:text-7xl lg:text-8xl font-extrabold tracking-tighter mb-8 drop-shadow-2xl leading-[1.1]`}>
+          <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold tracking-tighter mb-8 drop-shadow-2xl leading-[1.1]" style={{ fontFamily: "'Caveat', cursive" }}>
             Level up your <br className="hidden md:block" />
             <span className="text-transparent bg-clip-text bg-xp-gradient animate-gradient-x inline-block mt-2 md:mt-0">
               Academic Workflow_
@@ -252,18 +286,15 @@ export default function HomePage() {
               {[
                 { id: "default", label: "Glassmorphism", hex: "#a855f7", shadow: "rgba(168,85,247,0.4)" },
                 { id: "ice", label: "Arctic Frost", hex: "#38bdf8", shadow: "rgba(56,189,248,0.4)" },
-                { id: "sakura", label: "Cherry Blossom", hex: "#ffb7c5", shadow: "rgba(255,183,197,0.6)" },
+                { id: "sakura", label: "Midnight Blossom", hex: "#ffb7c5", shadow: "rgba(255,183,197,0.6)" },
                 { id: "amber", label: "Cyber Terminal", hex: "#ffb000", shadow: "rgba(255,176,0,0.5)" }
               ].map((theme) => {
                 const isSelected = currentTheme === theme.id;
                 return (
                   <button
                     key={theme.id}
-                    onClick={() => {
-                      setCurrentTheme(theme.id);
-                      document.documentElement.setAttribute('data-theme', theme.id);
-                    }}
-                    className={`py-4 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all duration-300 ${isSelected ? 'scale-105' : 'bg-black/40 border-theme-border text-theme-muted hover:border-theme-primary/50 hover:text-theme-text'}`}
+                    onClick={() => changeTheme(theme.id)}
+                    className={`py-4 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all duration-300 ${isSelected ? 'scale-105' : 'bg-theme-text/5 border-theme-border text-theme-muted hover:border-theme-primary/50 hover:text-theme-text'}`}
                     style={isSelected ? { backgroundColor: `${theme.hex}20`, borderColor: theme.hex, color: theme.hex, boxShadow: `0 0 20px ${theme.shadow}` } : {}}
                   >
                     {theme.label}
@@ -273,8 +304,8 @@ export default function HomePage() {
             </div>
 
             <div className="mt-8 relative z-10">
-              <button onClick={() => setIsThemeModalOpen(false)} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-white font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
-                Save Appearance
+              <button onClick={() => setIsThemeModalOpen(false)} className="w-full py-3 bg-theme-primary hover:opacity-90 text-btn font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
+                Close
               </button>
             </div>
           </div>

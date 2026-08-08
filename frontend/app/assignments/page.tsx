@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -32,10 +32,24 @@ export default function AssignmentsKanbanPage() {
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState("default");
 
+  const hasFetched = useRef(false);
+
   // --- Fetch Live Data ---
   useEffect(() => {
     const activeTheme = document.documentElement.getAttribute('data-theme') || 'default';
     setCurrentTheme(activeTheme);
+
+    if (hasFetched.current) return;
+    hasFetched.current = true;
+
+    // Fast SWR Load from Cache
+    const cachedTasks = localStorage.getItem("flowstudy_tasks");
+    if (cachedTasks) {
+      try {
+        setTasks(JSON.parse(cachedTasks));
+        setIsLoading(false);
+      } catch(e) {}
+    }
 
     const fetchLiveAssignments = async () => {
       try {
@@ -55,6 +69,9 @@ export default function AssignmentsKanbanPage() {
         }
 
         const data = await response.json() as AssignmentTask[];
+        
+        // Cache fresh data and update UI
+        localStorage.setItem("flowstudy_tasks", JSON.stringify(data));
         setTasks(data);
       } catch (err) {
         const error = err instanceof Error ? err : new Error("Could not sync with Canvas. Please check your settings.");
@@ -119,17 +136,24 @@ export default function AssignmentsKanbanPage() {
     localStorage.removeItem("flowstudy_token");
     localStorage.removeItem("token");
     localStorage.removeItem("access_token");
+    localStorage.removeItem("flowstudy_tasks");
     router.push("/login");
   };
 
   const handleSaveTheme = async () => {
     try {
       const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
+      
+      // 1. Commit to LocalStorage immediately to prevent theme flashing on reload
+      localStorage.setItem("flowstudy_theme", currentTheme);
+      
+      // 2. Persist to Database
       await fetch("http://localhost:8000/api/v1/users/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ theme: currentTheme })
       });
+      
       setIsThemeModalOpen(false);
     } catch (e) {
       console.error("Failed to save theme", e);
@@ -138,10 +162,10 @@ export default function AssignmentsKanbanPage() {
 
   const getPriorityColor = (priority: string) => {
     switch (priority.toLowerCase()) {
-      case "high": return "bg-red-500/10 text-red-500 border-red-500/20";
-      case "medium": return "bg-orange-500/10 text-orange-500 border-orange-500/20";
-      case "low": return "bg-blue-500/10 text-blue-500 border-blue-500/20";
-      default: return "bg-black/10 text-theme-muted border-theme-border";
+      case "high": return "bg-red-500/20 text-red-400 border-red-500/30";
+      case "medium": return "bg-orange-500/20 text-orange-400 border-orange-500/30";
+      case "low": return "bg-blue-500/20 text-blue-400 border-blue-500/30";
+      default: return "bg-white/5 text-theme-muted border-theme-border";
     }
   };
 
@@ -166,8 +190,8 @@ export default function AssignmentsKanbanPage() {
             <svg className="w-12 h-12 text-red-500 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
-            <p className="text-red-500 mb-6 font-medium leading-relaxed drop-shadow-sm">{error}</p>
-            <Link href="/dashboard?openSettings=1" className="inline-block text-sm font-bold text-red-500 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-6 py-3 rounded-xl transition-colors active:scale-95">
+            <p className="text-red-400 mb-6 font-medium leading-relaxed drop-shadow-sm">{error}</p>
+            <Link href="/dashboard?openSettings=1" className="inline-block text-sm font-bold text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-6 py-3 rounded-xl transition-colors active:scale-95">
               Configure LMS Settings
             </Link>
           </div>
@@ -186,7 +210,7 @@ export default function AssignmentsKanbanPage() {
             </div>
             <h2 className="text-2xl font-bold text-theme-text mb-3">No Assignments Found</h2>
             <p className="text-theme-muted text-sm leading-relaxed mb-8">We couldn't find any assignments. Make sure you've added your valid LMS (e.g., Canvas, Blackboard) ICS link in the Dashboard settings.</p>
-            <Link href="/dashboard?openSettings=1" className="w-full block px-5 py-3 bg-theme-primary hover:opacity-90 text-white text-sm font-bold rounded-xl shadow-xp-glow transition-all active:scale-95">
+            <Link href="/dashboard?openSettings=1" className="w-full block px-5 py-3 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all active:scale-95">
               Open Settings
             </Link>
           </div>
@@ -206,11 +230,11 @@ export default function AssignmentsKanbanPage() {
             }`}
           >
             {/* Column Header */}
-            <div className="p-4 border-b border-theme-border flex items-center justify-between bg-black/10">
+            <div className="p-4 border-b border-theme-border flex items-center justify-between bg-black/20">
               <h2 className={`text-sm font-bold uppercase tracking-wider ${column.color}`}>
                 {column.title}
               </h2>
-              <span className="text-xs font-bold bg-black/20 border border-theme-border px-2.5 py-1 rounded-md text-theme-text shadow-inner">
+              <span className="text-xs font-bold bg-white/5 border border-theme-border px-2.5 py-1 rounded-md text-theme-text shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
                 {tasks.filter(t => t.status === column.id).length}
               </span>
             </div>
@@ -223,10 +247,8 @@ export default function AssignmentsKanbanPage() {
                   draggable
                   onDragStart={(e) => handleDragStart(e, task.id)}
                   onDragEnd={handleDragEnd}
-                  className="bg-black/20 border border-theme-border hover:border-theme-primary/50 p-5 rounded-2xl cursor-grab active:cursor-grabbing transition-all duration-200 shadow-lg hover:shadow-xl group relative overflow-hidden"
+                  className="bg-white/5 border border-theme-border shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] hover:bg-white/10 hover:border-theme-primary/50 p-5 rounded-2xl cursor-grab active:cursor-grabbing transition-all duration-200 group relative overflow-hidden"
                 >
-                  <div className="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
-                  
                   <div className="relative z-10">
                     <div className="flex justify-between items-start mb-3">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-theme-primary truncate pr-2">
@@ -236,7 +258,7 @@ export default function AssignmentsKanbanPage() {
                         {task.priority}
                       </span>
                     </div>
-                    <h3 className="text-sm font-semibold text-theme-text mb-4 leading-relaxed transition-colors">
+                    <h3 className="text-sm font-semibold text-theme-text mb-4 leading-relaxed transition-colors drop-shadow-sm">
                       {task.title}
                     </h3>
                     
@@ -397,24 +419,18 @@ export default function AssignmentsKanbanPage() {
 
       {/* Theme Customization Modal */}
       {isThemeModalOpen && (
-        <div
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity"
-          onClick={() => setIsThemeModalOpen(false)}
-        >
-          <div
-            className="glass-panel p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity" onClick={() => setIsThemeModalOpen(false)}>
+          <div className="glass-panel p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-6 relative z-10">
               <h3 className="text-2xl font-bold text-theme-text">Application Theme</h3>
               <button onClick={() => setIsThemeModalOpen(false)} className="text-theme-muted hover:text-theme-text transition-colors active:scale-95 text-xl">✕</button>
             </div>
-
+            
             <div className="grid grid-cols-2 gap-3 relative z-10">
               {[
                 { id: "default", label: "Glassmorphism", hex: "#a855f7", shadow: "rgba(168,85,247,0.4)" },
                 { id: "ice", label: "Arctic Frost", hex: "#38bdf8", shadow: "rgba(56,189,248,0.4)" },
-                { id: "sakura", label: "Cherry Blossom", hex: "#ffb7c5", shadow: "rgba(255,183,197,0.6)" },
+                { id: "sakura", label: "Midnight Blossom", hex: "#ffb7c5", shadow: "rgba(255,183,197,0.6)" },
                 { id: "amber", label: "Cyber Terminal", hex: "#ffb000", shadow: "rgba(255,176,0,0.5)" }
               ].map((theme) => {
                 const isSelected = currentTheme === theme.id;
@@ -425,7 +441,7 @@ export default function AssignmentsKanbanPage() {
                       setCurrentTheme(theme.id);
                       document.documentElement.setAttribute('data-theme', theme.id);
                     }}
-                    className={`py-4 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all duration-300 ${isSelected ? 'scale-105' : 'bg-black/20 border-theme-border text-theme-muted hover:border-theme-primary/50 hover:text-theme-text'}`}
+                    className={`py-4 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all duration-300 ${isSelected ? 'scale-105' : 'bg-black/40 border-theme-border text-theme-muted hover:border-theme-primary/50 hover:text-theme-text'}`}
                     style={isSelected ? { backgroundColor: `${theme.hex}20`, borderColor: theme.hex, color: theme.hex, boxShadow: `0 0 20px ${theme.shadow}` } : {}}
                   >
                     {theme.label}
@@ -433,15 +449,15 @@ export default function AssignmentsKanbanPage() {
                 );
               })}
             </div>
-
             <div className="mt-8 relative z-10">
-              <button onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-white font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
+              <button onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
                 Save Appearance
               </button>
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }

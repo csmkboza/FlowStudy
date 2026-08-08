@@ -53,6 +53,7 @@ type UserProfile = {
   xp: number;
   theme: string;
   ics_url?: string;
+  course?: string;
 };
 
 type UniversityOption = {
@@ -146,7 +147,10 @@ export default function Dashboard() {
 
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [currentTheme, setCurrentTheme] = useState("default");
-  const [arenaConfig, setArenaConfig] = useState({ module: "", topics: "", diff: "medium" });
+  
+  // Arena State
+  const [arenaConfig, setArenaConfig] = useState({ module: "", topics: "", diff: "medium", isCustomModule: false });
+  const [availableModules, setAvailableModules] = useState<string[]>([]);
   
   const dropdownRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
@@ -219,11 +223,25 @@ export default function Dashboard() {
     if (hasFetched.current) return;
     hasFetched.current = true;
 
-    const fetchDashboard = async (token: string) => {
-      setLoading(true);
+    // Fast SWR Load from Cache
+    const cachedData = localStorage.getItem("flowstudy_dashboard");
+    if (cachedData) {
       try {
+        setDashboardData(JSON.parse(cachedData));
+        setLoading(false);
+      } catch(e) {}
+    }
+
+    const fetchDashboard = async (token: string) => {
+      try {
+        // Protect API Rate limits by intercepting reload spam
+        const hasTriage = sessionStorage.getItem("flowstudy_triage_done") === "true";
+
         const dashResponse = await fetch("http://localhost:8000/api/v1/dashboard/", {
-          headers: { "Authorization": `Bearer ${token}` }
+          headers: { 
+            "Authorization": `Bearer ${token}`,
+            "X-Client-Has-Triage": hasTriage ? "true" : "false"
+          }
         });
 
         if (dashResponse.status === 401) {
@@ -239,7 +257,20 @@ export default function Dashboard() {
           return;
         }
 
+        // Cache fresh data and update UI
+        localStorage.setItem("flowstudy_dashboard", JSON.stringify(data));
         setDashboardData(data);
+        setLoading(false);
+
+        // Smart extraction of modules for the Arena
+        const extractedModules = Array.from(new Set([
+          ...(data.upcoming_deadlines?.map(d => d.module) || []),
+          ...(data.calendar_events?.map(e => {
+            const parts = e.title.split('-');
+            return parts[0].trim();
+          }) || [])
+        ])).filter(Boolean);
+        setAvailableModules(extractedModules);
 
         try {
           const historyResponse = await fetch("http://localhost:8000/api/v1/dashboard/chat/history", {
@@ -252,11 +283,17 @@ export default function Dashboard() {
 
           if (historyResponse.ok) {
             const historyData = await historyResponse.json();
+            
             if (historyData.length > 0) {
               setChatHistory(historyData);
               setAiStatus("online");
+              sessionStorage.setItem("flowstudy_triage_done", "true");
+            } else if (data.triage_prompt) {
+              setChatHistory([{ role: "ai", content: data.triage_prompt }]);
+              setAiStatus("online");
+              sessionStorage.setItem("flowstudy_triage_done", "true");
             } else {
-              setChatHistory([{ role: "ai", content: data.triage_prompt ?? "How can I help with your schedule and assignments?" }]);
+              setChatHistory([{ role: "ai", content: "How can I help with your schedule and assignments today?" }]);
               setAiStatus("online");
             }
           } else if (historyResponse.status === 429 || historyResponse.status === 500) {
@@ -291,8 +328,27 @@ export default function Dashboard() {
         if (res.ok) {
           const userData = await res.json();
           setUser(userData);
-          setCurrentTheme(userData.theme ?? "default");
-          document.documentElement.setAttribute("data-theme", userData.theme ?? "default");
+          
+          // Theme Race-Condition Fix
+          const localTheme = localStorage.getItem('flowstudy_theme') || 'default';
+          if (userData.theme && userData.theme !== 'default' && userData.theme !== localTheme) {
+            // DB has a defined custom theme, sync it down
+            localStorage.setItem('flowstudy_theme', userData.theme);
+            document.documentElement.setAttribute("data-theme", userData.theme);
+            setCurrentTheme(userData.theme);
+          } else if (localTheme !== 'default' && (!userData.theme || userData.theme === 'default')) {
+            // Local has a custom theme but DB is empty/default, sync it up
+            document.documentElement.setAttribute("data-theme", localTheme);
+            setCurrentTheme(localTheme);
+            fetch("http://localhost:8000/api/v1/users/settings", { 
+              method: "PUT", 
+              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+              body: JSON.stringify({ theme: localTheme }) 
+            }).catch(e => console.error(e));
+          } else {
+            setCurrentTheme(localTheme);
+          }
+
           await fetchDashboard(token);
         } else {
           handleLogout();
@@ -421,6 +477,8 @@ export default function Dashboard() {
     localStorage.removeItem("flowstudy_token");
     localStorage.removeItem("token");
     localStorage.removeItem("access_token");
+    localStorage.removeItem("flowstudy_dashboard");
+    sessionStorage.removeItem("flowstudy_triage_done");
     setUser(null);
     router.push("/login");
   };
@@ -584,6 +642,9 @@ export default function Dashboard() {
   const handleSaveTheme = async () => {
     try {
       const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token");
+      
+      localStorage.setItem('flowstudy_theme', currentTheme);
+
       await fetch("http://localhost:8000/api/v1/users/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
@@ -667,9 +728,28 @@ export default function Dashboard() {
         </div>
 
         <div className="flex items-center gap-4">
+          
+          {/* Smart Sync Indicator */}
+          <button
+            onClick={() => setIsSettingsOpen(true)}
+            className={`hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ${
+              dashboardData?.canvas_linked && dashboardData?.timetable_linked 
+                ? 'text-green-500 !border-green-500/30' 
+                : 'text-amber-500 !border-amber-500/30'
+            }`}
+          >
+            <span className="relative flex h-2 w-2">
+              {!(dashboardData?.canvas_linked && dashboardData?.timetable_linked) && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              )}
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'bg-green-500' : 'bg-amber-500'}`}></span>
+            </span>
+            {dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'Feeds Synced' : 'Sync Required'}
+          </button>
+
           <button
             onClick={() => setShowArenaSetup(true)}
-            className="px-4 py-2 bg-theme-primary text-white text-sm font-bold rounded-theme shadow-xp-glow hover:opacity-90 active:scale-95 transition-all"
+            className="px-4 py-2 bg-theme-primary text-[var(--btn-text)] text-sm font-bold rounded-theme shadow-xp-glow hover:opacity-90 active:scale-95 transition-all"
           >
             Enter Arena
           </button>
@@ -731,17 +811,6 @@ export default function Dashboard() {
                 {aiStatus === 'online' ? 'AI Online' : aiStatus === 'overloaded' ? 'AI Overloaded' : 'AI Offline'}
               </span>
 
-              <button
-                onClick={() => setIsSettingsOpen(true)}
-                className="p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full"
-                title="Data Sync Settings"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              </button>
-
               {/* Account Menu */}
               <div ref={dropdownRef} className="relative">
                 <button
@@ -770,6 +839,13 @@ export default function Dashboard() {
                           <span className="text-sm text-theme-text">University</span>
                           <span className="text-xs font-semibold text-theme-text bg-black/20 border border-theme-border px-2.5 py-1 rounded-md truncate max-w-[130px]" title={dashboardData?.university_name}>
                             {dashboardData?.university_name || "None"}
+                          </span>
+                        </div>
+                        {/* New Course Details Block */}
+                        <div className="flex justify-between items-center mt-3">
+                          <span className="text-sm text-theme-text">Program</span>
+                          <span className="text-xs font-semibold text-theme-text bg-black/20 border border-theme-border px-2.5 py-1 rounded-md truncate max-w-[130px]" title={user?.course || "Not set"}>
+                            {user?.course || "Not set"}
                           </span>
                         </div>
                         <div className="flex justify-between items-center">
@@ -840,7 +916,7 @@ export default function Dashboard() {
             {chatHistory.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[85%] md:max-w-[75%] p-4 shadow-lg prose prose-sm ${msg.role === "user"
-                  ? "bg-theme-primary text-white rounded-2xl rounded-tr-sm backdrop-blur-md shadow-xp-glow prose-invert prose-p:leading-relaxed"
+                  ? "bg-theme-primary text-[var(--btn-text)] rounded-2xl rounded-tr-sm backdrop-blur-md shadow-xp-glow prose-invert prose-p:leading-relaxed"
                   : "glass-panel !rounded-2xl !rounded-tl-sm prose-invert prose-p:leading-relaxed prose-a:text-theme-primary prose-strong:text-theme-primary"
                   }`}>
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
@@ -880,7 +956,7 @@ export default function Dashboard() {
               <button
                 onClick={handleSendMessage}
                 disabled={isChatLoading || !chatInput.trim() || aiStatus === "overloaded"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 bg-theme-primary text-white p-2.5 rounded-xl shadow-xp-glow transition-all hover:opacity-90 disabled:opacity-50 disabled:grayscale active:scale-95"
+                className="absolute right-3 top-1/2 -translate-y-1/2 bg-theme-primary text-[var(--btn-text)] p-2.5 rounded-xl shadow-xp-glow transition-all hover:opacity-90 disabled:opacity-50 disabled:grayscale active:scale-95"
               >
                 <svg className="w-5 h-5 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
               </button>
@@ -1122,7 +1198,7 @@ export default function Dashboard() {
               <h3 className="text-2xl font-bold text-theme-text mb-2">Data Sync Settings</h3>
               <p className="text-sm text-theme-muted mb-6">Paste your university ICS links here to sync your dashboard.</p>
 
-              <div className="mb-6 p-4 bg-black/20 border border-theme-border rounded-xl shadow-inner">
+              <div className="mb-6 p-4 glass-panel !rounded-xl !bg-black/20 shadow-inner">
                 <h4 className="text-xs font-bold text-theme-text uppercase tracking-wider mb-3 flex items-center gap-2">
                   <svg className="w-4 h-4 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                   Where to find these links
@@ -1151,7 +1227,7 @@ export default function Dashboard() {
                   </div>
                 )}
                 <button onClick={() => setIsSettingsOpen(false)} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:text-theme-text hover:bg-black/20 transition-colors">Cancel</button>
-                <button onClick={handleSaveSettings} disabled={isSavingSettings} className="px-5 py-2.5 bg-theme-primary hover:opacity-90 text-white text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">
+                <button onClick={handleSaveSettings} disabled={isSavingSettings} className="px-5 py-2.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">
                   {isSavingSettings ? "Saving..." : "Save Links"}
                 </button>
               </div>
@@ -1192,7 +1268,7 @@ export default function Dashboard() {
             </div>
             <div className="flex justify-end gap-3">
               <button onClick={() => setIsEditProfileOpen(false)} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
-              <button onClick={handleUpdateProfileRequest} disabled={isUpdatingAccount || !hasProfileChanges} className={`px-4 py-2 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 ${hasProfileChanges && !isUpdatingAccount ? "bg-theme-primary hover:opacity-90 text-white shadow-xp-glow" : "glass-panel opacity-70 shadow-none cursor-not-allowed text-theme-muted"}`}>
+              <button onClick={handleUpdateProfileRequest} disabled={isUpdatingAccount || !hasProfileChanges} className={`px-4 py-2 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 ${hasProfileChanges && !isUpdatingAccount ? "bg-theme-primary hover:opacity-90 text-[var(--btn-text)] shadow-xp-glow" : "glass-panel opacity-70 shadow-none cursor-not-allowed text-theme-muted"}`}>
                 {isUpdatingAccount ? "Saving..." : "Save Changes"}
               </button>
             </div>
@@ -1228,7 +1304,7 @@ export default function Dashboard() {
               <input type="text" required maxLength={6} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))} className="w-full bg-black/40 border border-theme-border rounded-xl px-4 py-4 mb-6 text-2xl tracking-[0.5em] text-center text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all font-mono placeholder-gray-700 shadow-inner" placeholder="000000" />
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => { setIsOtpModalOpen(false); setVerificationCode(""); }} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
-                <button type="submit" disabled={verificationCode.length !== 6} className="px-4 py-2 bg-theme-primary hover:opacity-90 text-white text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">Verify & Confirm</button>
+                <button type="submit" disabled={verificationCode.length !== 6} className="px-4 py-2 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">Verify & Confirm</button>
               </div>
             </form>
           </div>
@@ -1244,14 +1320,45 @@ export default function Dashboard() {
               <button onClick={() => setShowArenaSetup(false)} className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
             </div>
             <div className="space-y-4">
+              
+              {/* Dynamic Module Dropdown / Input */}
               <div>
                 <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Module / Subject</label>
-                <input type="text" placeholder="e.g., Software Architecture" className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-600" value={arenaConfig.module} onChange={(e) => setArenaConfig({ ...arenaConfig, module: e.target.value })} />
+                {availableModules.length > 0 && !arenaConfig.isCustomModule ? (
+                  <select 
+                    value={arenaConfig.module} 
+                    onChange={(e) => {
+                      if (e.target.value === "custom") {
+                        setArenaConfig({ ...arenaConfig, module: "", isCustomModule: true });
+                      } else {
+                        setArenaConfig({ ...arenaConfig, module: e.target.value });
+                      }
+                    }}
+                    className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner appearance-none cursor-pointer"
+                  >
+                    <option value="" disabled className="bg-theme-main text-theme-muted">Select an active module</option>
+                    {availableModules.map(m => (
+                      <option key={m} value={m} className="bg-theme-main text-theme-text">{m}</option>
+                    ))}
+                    <option value="custom" className="bg-theme-main text-theme-primary font-bold">Create Custom Module...</option>
+                  </select>
+                ) : (
+                  <div className="relative">
+                    <input type="text" placeholder="Enter the broad module name..." className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500" value={arenaConfig.module} onChange={(e) => setArenaConfig({ ...arenaConfig, module: e.target.value })} />
+                    {availableModules.length > 0 && (
+                      <button onClick={() => setArenaConfig({ ...arenaConfig, module: "", isCustomModule: false })} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-theme-muted hover:text-theme-primary">
+                        Back to List
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
+
               <div>
                 <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
-                <input type="text" placeholder="e.g., Design Patterns, MVC, Microservices" className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-600" value={arenaConfig.topics} onChange={(e) => setArenaConfig({ ...arenaConfig, topics: e.target.value })} />
+                <input type="text" placeholder="List key concepts to focus the AI..." className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500" value={arenaConfig.topics} onChange={(e) => setArenaConfig({ ...arenaConfig, topics: e.target.value })} />
               </div>
+
               <div>
                 <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Difficulty</label>
                 <div className="flex gap-2">
@@ -1263,7 +1370,7 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-            <button onClick={() => router.push(`/challenge?module=${encodeURIComponent(arenaConfig.module)}&topics=${encodeURIComponent(arenaConfig.topics)}&diff=${arenaConfig.diff}`)} className="w-full mt-8 py-3.5 bg-theme-primary hover:opacity-90 text-white font-bold rounded-xl transition-all shadow-xp-glow active:scale-95" disabled={!arenaConfig.module || !arenaConfig.topics}>
+            <button onClick={() => router.push(`/challenge?module=${encodeURIComponent(arenaConfig.module)}&topics=${encodeURIComponent(arenaConfig.topics)}&diff=${arenaConfig.diff}`)} className="w-full mt-8 py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-95" disabled={!arenaConfig.module || !arenaConfig.topics}>
               Initialize Engine
             </button>
           </div>
@@ -1317,7 +1424,7 @@ export default function Dashboard() {
               {[
                 { id: "default", label: "Glassmorphism", hex: "#a855f7", shadow: "rgba(168,85,247,0.4)" },
                 { id: "ice", label: "Arctic Frost", hex: "#38bdf8", shadow: "rgba(56,189,248,0.4)" },
-                { id: "sakura", label: "Cherry Blossom", hex: "#ffb7c5", shadow: "rgba(255,183,197,0.6)" },
+                { id: "sakura", label: "Midnight Blossom", hex: "#ffb7c5", shadow: "rgba(255,183,197,0.6)" },
                 { id: "amber", label: "Cyber Terminal", hex: "#ffb000", shadow: "rgba(255,176,0,0.5)" }
               ].map((theme) => {
                 const isSelected = currentTheme === theme.id;
@@ -1337,7 +1444,7 @@ export default function Dashboard() {
               })}
             </div>
             <div className="mt-8 relative z-10">
-              <button onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-white font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
+              <button onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
                 Save Appearance
               </button>
             </div>

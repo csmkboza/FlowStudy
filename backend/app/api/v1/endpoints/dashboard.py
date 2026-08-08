@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
 from sqlalchemy import cast, String
 from app.db.database import get_db
@@ -57,7 +57,8 @@ def get_dashboard_summary(
 @router.get("/", response_model=DashboardResponse)
 async def get_dashboard_response(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    x_client_has_triage: str = Header("false")
 ):
     await fetch_canvas_assignments(current_user, db)
 
@@ -111,10 +112,12 @@ async def get_dashboard_response(
 
     needs_new_briefing = False
     
-    if not last_message:
-        needs_new_briefing = True
-    elif last_message.created_at.date() < date.today():
-        needs_new_briefing = True
+    # Intercept the frontend cache header
+    if x_client_has_triage.lower() == "false":
+        if not last_message:
+            needs_new_briefing = True
+        elif last_message.created_at.date() < date.today():
+            needs_new_briefing = True
 
     if not needs_new_briefing:
         response_data.triage_prompt = raw_prompt 

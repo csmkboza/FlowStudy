@@ -80,7 +80,7 @@ class AIService:
         """
         
         chat = client.aio.chats.create(
-            model="gemini-3.6-flash",
+            model="gemini-3.5-flash-lite",
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 tools=[update_kanban_status],
@@ -116,7 +116,7 @@ class AIService:
     async def generate_study_plan(context_prompt: str) -> str:
         try:
             response = await client.aio.models.generate_content(
-                model='gemini-3.6-flash', 
+                model='gemini-3.5-flash-lite', 
                 contents=context_prompt
             )
             return response.text

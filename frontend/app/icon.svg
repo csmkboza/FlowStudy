@@ -10,26 +10,31 @@
       }
       .chalk-text {
         font-family: 'Caveat', cursive;
-        font-size: 58px;
+        font-size: 64px;
+        font-weight: 700;
         fill: #a855f7; /* Theme Primary */
-        letter-spacing: 2px;
+        letter-spacing: -2px;
       }
       .glow {
         filter: drop-shadow(0px 0px 8px rgba(168, 85, 247, 0.6));
       }
     </style>
     
-    <!-- NEW: The Clipping Mask matching the exact dimensions of the background -->
-    <clipPath id="glass-edge">
-      <rect x="5" y="5" width="90" height="90" rx="24" ry="24" />
-    </clipPath>
+    <!-- Soft gradient mask for smooth right-edge fade -->
+    <linearGradient id="fadeEdge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="60%" stop-color="white" />
+      <stop offset="100%" stop-color="transparent" />
+    </linearGradient>
+    <mask id="edgeMask">
+      <rect x="0" y="0" width="100" height="100" fill="url(#fadeEdge)" />
+    </mask>
   </defs>
 
   <!-- Dark Glass Background -->
   <rect x="5" y="5" width="90" height="90" rx="24" ry="24" class="glass-bg" />
   
-  <!-- Flow Text wrapped in the clipping mask -->
-  <g clip-path="url(#glass-edge)">
-    <text x="12" y="66" class="chalk-text glow">flow</text>
+  <!-- Flow Text wrapped in the gradient mask instead of a hard clip path -->
+  <g mask="url(#edgeMask)">
+    <text x="4" y="85" class="chalk-text glow">flow</text>
   </g>
 </svg>
