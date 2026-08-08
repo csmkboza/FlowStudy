@@ -90,8 +90,8 @@ export default function RegisterPage() {
       <div className="theme-effect-bg"></div>
 
       {/* Decorative Background Elements */}
-      <div className="absolute top-1/4 right-1/3 w-[500px] h-[500px] bg-theme-primary/10 rounded-full blur-[120px] pointer-events-none -z-10"></div>
-      <div className="absolute bottom-1/4 left-1/4 w-[400px] h-[400px] bg-theme-primary/5 rounded-full blur-[100px] pointer-events-none -z-10"></div>
+      <div className="absolute top-1/4 right-1/3 w-[500px] h-[500px] bg-theme-primary/10 rounded-full blur-[120px] pointer-events-none -z-10 transition-colors duration-500"></div>
+      <div className="absolute bottom-1/4 left-1/4 w-[400px] h-[400px] bg-theme-primary/5 rounded-full blur-[100px] pointer-events-none -z-10 transition-colors duration-500"></div>
 
       <div className="w-full max-w-md p-8 sm:p-10 glass-panel animate-fade-in-up">
         
@@ -237,11 +237,11 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-4 mt-4 rounded-xl bg-theme-primary hover:opacity-90 text-white font-bold transition-all shadow-xp-glow disabled:opacity-50 active:scale-[0.98] flex justify-center items-center gap-2"
+            className="w-full py-4 mt-4 rounded-xl bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold transition-all shadow-xp-glow disabled:opacity-50 disabled:grayscale active:scale-[0.98] flex justify-center items-center gap-2"
           >
             {isLoading ? (
               <>
-                <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                <span className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin opacity-80"></span>
                 Creating Account...
               </>
             ) : "Register"}

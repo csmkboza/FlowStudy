@@ -66,6 +66,7 @@
     --primary-color: #a855f7;
     --accent-color: #ec4899;
     --text-color: #f8fafc;
+    --btn-text: #ffffff;
     --muted-color: #9ca3af;
     --border-color: rgba(255, 255, 255, 0.15);
     --xp-fill: linear-gradient(to right, #a855f7, #ec4899);
@@ -79,10 +80,11 @@
   /* 2. Ice (Arctic Frost) */
   [data-theme="ice"] {
     --bg-main: #020617; 
-    --panel-bg: rgba(14, 165, 233, 0.15); 
+    --panel-bg: rgba(6, 18, 36, 0.75); 
     --primary-color: #38bdf8; 
     --accent-color: #818cf8; 
     --text-color: #f0f9ff;
+    --btn-text: #020617; 
     --muted-color: #7dd3fc;
     --border-color: rgba(56, 189, 248, 0.3);
     --xp-fill: linear-gradient(to right, #38bdf8, #818cf8);
@@ -93,21 +95,22 @@
     --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, transparent 100%);
   }
 
-  /* 3. Sakura (Cherry Blossom) */
+  /* 3. Sakura (Midnight Blossom - Dark Mode) */
   [data-theme="sakura"] {
-    --bg-main: #fff0f5; 
-    --panel-bg: rgba(255, 255, 255, 0.6);
+    --bg-main: #14080e; 
+    --panel-bg: rgba(36, 15, 24, 0.75);
     --primary-color: #ffb7c5; 
     --accent-color: #ff8da1; 
-    --text-color: #4a4a4a; 
-    --muted-color: #7a7a7a;
-    --border-color: rgba(255, 183, 197, 0.6);
+    --text-color: #fff0f5; 
+    --btn-text: #14080e; 
+    --muted-color: #fbcfe8;
+    --border-color: rgba(255, 183, 197, 0.15);
     --xp-fill: linear-gradient(to right, #ffb7c5, #ff8da1);
-    --xp-glow: 0 4px 14px rgba(255, 183, 197, 0.4);
+    --xp-glow: 0 4px 14px rgba(255, 183, 197, 0.3);
     --ui-radius: 2rem;
     --font-primary: 'Quicksand', sans-serif;
-    --glass-shadow: 0 24px 80px rgba(255, 183, 197, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 48px rgba(255, 255, 255, 0.4);
-    --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.1) 100%);
+    --glass-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 183, 197, 0.1), inset 0 0 48px rgba(255, 183, 197, 0.05);
+    --glass-highlight: linear-gradient(180deg, rgba(255, 183, 197, 0.08) 0%, transparent 100%);
   }
 
   /* 4. Amber (Cyber Terminal) */
@@ -117,9 +120,10 @@
     --primary-color: #ffb000;
     --accent-color: #ff6600;
     --text-color: #ffb000; 
+    --btn-text: #050200; 
     --muted-color: #b37700;
     --border-color: rgba(255, 176, 0, 0.4);
-    --xp-fill: #ffb000;
+    --xp-fill: linear-gradient(to right, #ffb000, #ff6600);
     --xp-glow: 0 0 15px rgba(255, 176, 0, 0.8);
     --ui-radius: 0.25rem;
     --font-primary: 'Fira Code', monospace;
@@ -132,11 +136,11 @@
     background-color: var(--bg-main);
     color: var(--text-color);
     font-family: var(--font-primary);
-    transition: background-color 0.4s ease, color 0.4s ease;
+    transition: background-color 0.5s ease, color 0.5s ease;
   }
 
   * { cursor: url('/cursor.svg') 2 2, auto; }
-  button, a, input, select, [role="button"] { cursor: url('/pointer.svg') 12 4, pointer; }
+  button, a, input, select, [role="button"], textarea { cursor: url('/pointer.svg') 12 4, pointer; }
 }
 
 /* ========================================= */
@@ -151,40 +155,88 @@
     border: 1px solid var(--border-color);
     box-shadow: var(--glass-shadow);
     border-radius: var(--ui-radius);
+    transition: background-color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease, border-radius 0.5s ease, color 0.5s ease;
+  }
+  .text-btn {
+    color: var(--btn-text);
+    transition: color 0.5s ease;
   }
 }
 
 /* ========================================= */
-/* Theme Background Effects                  */
+/* Immersive Animated Theme Effects          */
 /* ========================================= */
 .theme-effect-bg {
-  position: absolute;
+  position: fixed; 
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  transition: all 0.4s ease;
+  transition: opacity 0.5s ease;
 }
 
+/* 1. Fluid Gradients & Grid */
+@keyframes fluid-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
 [data-theme="default"] .theme-effect-bg {
-  background-image: linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+  /* Severely dimmed from 0.1 to 0.03 for subtle elegance */
+  background: linear-gradient(45deg, rgba(168,85,247,0.03), rgba(236,72,153,0.03), rgba(168,85,247,0.03));
+  background-size: 200% 200%;
+  animation: fluid-flow 15s ease infinite;
+}
+[data-theme="default"] .theme-effect-bg::after {
+  content: "";
+  position: absolute; inset: 0;
+  background-image: linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
   background-size: 4rem 4rem;
   mask-image: radial-gradient(ellipse 60% 50% at 50% 0%, #000 70%, transparent 100%);
 }
 
+/* 2. Multi-layer Parallax Snow */
+@keyframes frost-fall {
+  0% { background-position: 0px 0px, 0px 0px, 0px 0px; }
+  100% { background-position: 200px 400px, -100px 300px, 150px 200px; }
+}
 [data-theme="ice"] .theme-effect-bg {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.15) 1px, transparent 1px);
-  background-size: 30px 30px;
-  background-position: 0 0, 15px 15px;
-  box-shadow: inset 0 0 100px rgba(56, 189, 248, 0.1);
+  background-image: 
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.9) 2px, transparent 3px),
+    radial-gradient(circle at 20% 80%, rgba(255, 255, 255, 0.7) 1.5px, transparent 2px),
+    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.4) 1px, transparent 1.5px);
+  background-size: 100px 100px, 150px 150px, 200px 200px;
+  animation: frost-fall 15s linear infinite;
+  box-shadow: inset 0 0 150px rgba(56, 189, 248, 0.15);
+  opacity: 0.4; /* Softened */
 }
 
+/* 3. Drifting Cherry Blossoms with Wind Gusts */
+@keyframes petal-drift {
+  0% { background-position: 0px 0px, 0px 0px; }
+  25% { background-position: 120px 150px, -80px 150px; } /* Sharp wind gust right */
+  50% { background-position: 150px 300px, -150px 300px; } /* Wind stalls, falls straight */
+  75% { background-position: 270px 450px, -230px 450px; } /* Sharp wind gust right */
+  100% { background-position: 300px 600px, -300px 600px; } /* Final seamless looping coordinates */
+}
 [data-theme="sakura"] .theme-effect-bg {
-  background-image: radial-gradient(#ff8da1 2px, transparent 2px);
-  background-size: 30px 30px;
-  opacity: 0.2;
+  background-image: 
+    radial-gradient(ellipse at center, rgba(255, 183, 197, 0.8) 2px, transparent 4px),
+    radial-gradient(ellipse at center, rgba(255, 141, 161, 0.6) 1.5px, transparent 3px);
+  background-size: 100px 100px, 150px 150px;
+  animation: petal-drift 20s linear infinite;
+  opacity: 0.35; /* Softened */
 }
 
+/* 4. Smooth Data Rain (Cyber Terminal) */
+@keyframes digital-rain {
+  0% { background-position: 0px -200px, 50px 100px; }
+  100% { background-position: 0px 1000px, 50px 1100px; }
+}
 [data-theme="amber"] .theme-effect-bg {
-  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-  background-size: 100% 4px, 3px 100%;
+  background-image: 
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='300'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='transparent'/%3E%3Cstop offset='85%25' stop-color='rgba(255,176,0,0.05)'/%3E%3Cstop offset='100%25' stop-color='rgba(255,176,0,0.25)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='20' y='0' width='1' height='250' fill='url(%23g1)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='400'%3E%3Cdefs%3E%3ClinearGradient id='g2' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='transparent'/%3E%3Cstop offset='80%25' stop-color='rgba(255,176,0,0.02)'/%3E%3Cstop offset='100%25' stop-color='rgba(255,176,0,0.15)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='80' y='0' width='1.5' height='300' fill='url(%23g2)'/%3E%3C/svg%3E");
+  background-size: 120px 300px, 180px 400px;
+  animation: digital-rain 25s linear infinite;
+  opacity: 0.4;
 }
