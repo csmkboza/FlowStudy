@@ -1,9 +1,13 @@
+import json
 import os
+
+from dotenv import load_dotenv, find_dotenv
+from fastapi import HTTPException
 from google import genai
 from google.genai import types
-from dotenv import load_dotenv, find_dotenv
-from app.services.ics_parser import ICSParserService
+
 from app.models.assignment import Assignment
+from app.services.ics_parser import ICSParserService
 
 load_dotenv(find_dotenv())
 
@@ -23,6 +27,33 @@ def update_kanban_status(task_id: str, new_status: str) -> dict:
     }
 
 class AIService:
+
+    @staticmethod
+    async def _generate_content(
+        *,
+        model: str,
+        contents: str,
+        system_instruction: str,
+        response_mime_type: str | None = None,
+        temperature: float | None = None,
+        tools: list | None = None,
+    ):
+        config_kwargs = {
+            "system_instruction": system_instruction,
+        }
+
+        if response_mime_type:
+            config_kwargs["response_mime_type"] = response_mime_type
+        if temperature is not None:
+            config_kwargs["temperature"] = temperature
+        if tools:
+            config_kwargs["tools"] = tools
+
+        return await client.aio.models.generate_content(
+            model=model,
+            contents=contents,
+            config=types.GenerateContentConfig(**config_kwargs),
+        )
     
     @staticmethod
     async def get_dashboard_context(current_user, db) -> str:
@@ -78,16 +109,16 @@ class AIService:
         CAPABILITIES:
         If the user indicates they have started or finished a task, use the `update_kanban_status` tool to move the assignment ID to 'in-progress' or 'completed'.
         """
-        
+
         chat = client.aio.chats.create(
             model="gemini-3.5-flash-lite",
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 tools=[update_kanban_status],
-                temperature=0.4
-            )
+                temperature=0.4,
+            ),
         )
-        
+
         mutations = []
         response = await chat.send_message(user_message)
 
@@ -103,23 +134,52 @@ class AIService:
                     
                     tool_response = types.Part.from_function_response(
                         name="update_kanban_status",
-                        response={"result": "success"}
+                        response={"result": "success"},
                     )
                     response = await chat.send_message(tool_response)
-                    
+
         return {
-            "reply": response.text,
+            "reply": response.text or "",
             "mutations": mutations
         }
 
     @staticmethod
     async def generate_study_plan(context_prompt: str) -> str:
         try:
-            response = await client.aio.models.generate_content(
-                model='gemini-3.5-flash-lite', 
-                contents=context_prompt
+            response = await AIService._generate_content(
+                model="gemini-3.6-flash",
+                contents=context_prompt,
+                system_instruction=(
+                    "You are FlowStudy, a highly intelligent academic AI assistant. "
+                    "Summarize the student's dashboard data into a concise, motivating, "
+                    "and highly readable daily briefing using Markdown. Use short bullet "
+                    "points and bold text for emphasis. Do not sound robotic."
+                ),
             )
             return response.text
         except Exception as e:
             print(f"Gemini AI Error: {e}")
-            return "AI Triage is currently offline. Showing raw data."
+            return "Welcome to FlowStudy. Your command center is ready."
+
+    @staticmethod
+    async def generate_arena_questions(module_name: str, topics: list, diff: str, course: str, level: int) -> dict:
+        try:
+            diff_guide = "Make the questions straightforward and foundational." if diff == "easy" else \
+                         "Make the questions academically standard for undergraduates. Avoid overly obscure technical trivia." if diff == "medium" else \
+                         "Make the questions highly advanced, focusing on edge cases and deep theory."
+
+            sys_instruct = f"You are the FlowStudy Challenge Engine. The user is a Level {level} student studying {course}. Generate 5 multiple-choice questions for the module '{module_name}' focusing on {', '.join(topics)}. DIFFICULTY: {diff}. {diff_guide} Return ONLY valid JSON matching this schema: {{ 'questions': [ {{ 'id': int, 'type': 'multiple-choice', 'question': str, 'options': [str, str, str, str], 'correctAnswer': str, 'explanation': str }} ] }}"
+            
+            response = client.models.generate_content(
+                model="gemini-3.6-flash",
+                contents="Generate the JSON payload.",
+                config={
+                    "system_instruction": sys_instruct,
+                    "response_mime_type": "application/json"
+                }
+            )
+            import json
+            return json.loads(response.text)
+        except Exception as e:
+            print(f"Arena Error: {e}")
+            raise HTTPException(status_code=500, detail="Arena generation failed.")

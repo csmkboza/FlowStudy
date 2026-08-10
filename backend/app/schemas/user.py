@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr
 
 class UserBase(BaseModel):
+    name: str | None = None
     email: EmailStr
 
 class UserCreate(UserBase):
@@ -8,10 +9,12 @@ class UserCreate(UserBase):
 
 class UserResponse(UserBase):
     id: int
+    name: str | None = None
     is_active: bool
     level: int
     xp: int
     theme: str
+    course: str | None = None
 
     class Config:
         from_attributes = True

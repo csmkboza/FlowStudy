@@ -2,22 +2,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Navbar from "../../components/Navbar";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
 const ROW_HEIGHT = 80;
 
 // --- Strict Types ---
-type UserProfile = {
-  name: string;
-  email: string;
-  level: number;
-  xp: number;
-  theme: string;
-  ics_url?: string;
-};
-
 type TimetableEvent = {
   id: string;
   title: string;
@@ -45,10 +36,6 @@ type DashboardData = {
 export default function MasterTimetablePage() {
   const router = useRouter();
   
-  // App State
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-  
   // Timetable State
   const [events, setEvents] = useState<TimetableEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -57,13 +44,9 @@ export default function MasterTimetablePage() {
   const [currentTimeOffset, setCurrentTimeOffset] = useState<number | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
   
-  // Navigation & Modals
-  const [isNavOpen, setIsNavOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-  
   // Settings & Forms
-  const [currentTheme, setCurrentTheme] = useState("default");
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
@@ -73,10 +56,6 @@ export default function MasterTimetablePage() {
 
   // --- Fetch Data ---
   useEffect(() => {
-    // Capture current theme from DOM
-    const activeTheme = document.documentElement.getAttribute('data-theme') || 'default';
-    setCurrentTheme(activeTheme);
-
     if (hasFetched.current) return;
     hasFetched.current = true;
 
@@ -229,31 +208,6 @@ export default function MasterTimetablePage() {
     }
   };
 
-  const handleSaveTheme = async () => {
-    try {
-      const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      
-      localStorage.setItem('flowstudy_theme', currentTheme);
-
-      await fetch("http://localhost:8000/api/v1/users/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ theme: currentTheme })
-      });
-      setIsThemeModalOpen(false);
-    } catch (e) {
-      console.error("Failed to save theme", e);
-    }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem("flowstudy_token");
-    localStorage.removeItem("token");
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("flowstudy_timetable");
-    router.push("/login");
-  };
-
   return (
     <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text flex flex-col font-sans relative transition-colors duration-500">
       
@@ -263,12 +217,12 @@ export default function MasterTimetablePage() {
       {/* Decorative Glows */}
       <div className="absolute top-1/4 right-1/4 w-[600px] h-[600px] bg-theme-primary/5 rounded-full blur-[120px] pointer-events-none -z-10"></div>
 
-      {/* Global Header & Pagination Controls */}
+      {/* Universal Global Navigation */}
+      <Navbar />
+
+      {/* Page Header & Pagination Controls */}
       <header className="px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-theme-border bg-theme-panel/80 backdrop-blur-xl sticky top-0 z-40 shadow-lg">
         <div className="flex items-center gap-4 w-full md:w-auto">
-          <button onClick={() => setIsNavOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text shadow-sm active:scale-95 !rounded-xl">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
           <div>
             <h1 className="text-xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight">Master Timetable</h1>
             <p className="text-xs text-theme-muted font-medium">{monthDisplay}</p>
@@ -385,94 +339,6 @@ export default function MasterTimetablePage() {
         )}
       </div>
 
-      {/* Slide-Out Navigation Drawer */}
-      {isNavOpen && (
-        <div
-          className="fixed inset-0 z-[70] flex justify-start bg-black/60 backdrop-blur-sm transition-opacity"
-          onClick={() => setIsNavOpen(false)}
-        >
-          <div
-            className="w-72 h-full glass-panel !rounded-none !border-y-0 !border-l-0 p-6 relative flex flex-col animate-[slideIn_0.2s_ease-out]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between mb-10">
-              <h2 className="text-xl font-extrabold text-theme-text">Menu</h2>
-              <button
-                onClick={() => setIsNavOpen(false)}
-                className="p-2 glass-panel hover:brightness-110 !rounded-lg text-theme-muted hover:text-theme-text transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Navigation Links */}
-            <nav className="flex flex-col gap-2 flex-1">
-              <Link href="/dashboard" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-black/20 text-theme-text font-medium transition-colors border border-transparent hover:border-theme-border">
-                <svg className="w-5 h-5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
-                Dashboard
-              </Link>
-
-              <Link href="/assignments" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-black/20 text-theme-text font-medium transition-colors border border-transparent hover:border-theme-border">
-                <svg className="w-5 h-5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
-                Kanban Board
-              </Link>
-
-              <Link href="/timetable" onClick={() => setIsNavOpen(false)} className="flex items-center gap-3 px-4 py-3 rounded-xl bg-theme-primary/20 text-theme-primary font-semibold border border-theme-primary/30 transition-colors shadow-inner">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                Master Timetable
-              </Link>
-            </nav>
-
-            {/* Bottom Menu Actions */}
-            <div className="mt-auto flex flex-col gap-2 border-t border-theme-border pt-4 pb-2 px-4">
-              <button
-                onClick={() => {
-                  setIsNavOpen(false);
-                  setTimeout(() => setIsThemeModalOpen(true), 120);
-                }}
-                className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-theme-text hover:bg-black/20 rounded-xl transition-all w-full text-left border border-transparent hover:border-theme-border"
-              >
-                <svg className="w-5 h-5 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                </svg>
-                Appearance
-              </button>
-
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-red-500 hover:bg-red-500/10 rounded-xl transition-all w-full text-left border border-transparent hover:border-red-500/30"
-              >
-                <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
-                Sign Out
-              </button>
-            </div>
-
-            {/* Footer & Socials */}
-            <div className="mt-auto pt-6 border-t border-theme-border transition-opacity duration-500 ease-in-out">
-              <div className="text-[10px] text-theme-muted uppercase tracking-widest text-center font-bold">
-                © 2026 FlowStudy. All rights reserved.
-              </div>
-            </div>
-            
-            <div className="mt-4 flex flex-row items-center gap-2 justify-center flex-wrap">
-              <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-theme-muted hover:text-theme-primary px-3 py-2 rounded-xl bg-black/20 hover:brightness-110 border border-theme-border w-fit shadow-sm transition-all hover:scale-105">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
-                <span>GitHub</span>
-              </a>
-              <a href="https://www.linkedin.com/in/kgbozan" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-theme-muted hover:text-theme-primary px-3 py-2 rounded-xl bg-black/20 hover:brightness-110 border border-theme-border w-fit shadow-sm transition-all hover:scale-105">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452H16.88v-5.569c0-1.328-.024-3.037-1.853-3.037-1.853 0-2.136 1.447-2.136 2.94v5.666H9.326V9h3.425v1.561h.049c.477-.9 1.637-1.85 3.368-1.85 3.602 0 4.266 2.37 4.266 5.456v6.285ZM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125ZM7.116 20.452H3.558V9h3.558v11.452ZM22.225 0H1.771C.792 0 0 .771 0 1.724v20.553C0 23.228.792 24 1.771 24h20.451C23.206 24 24 23.228 24 22.277V1.724C24 .771 23.206 0 22.225 0Z" /></svg>
-                <span>LinkedIn</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Event Details Modal */}
       {selectedEvent && (
         <div
@@ -522,7 +388,6 @@ export default function MasterTimetablePage() {
                 </div>
                 <div>
                   <p className="text-xs text-theme-muted font-bold uppercase tracking-wider">Instructor</p>
-                  {/* Clean up generic "University Staff" from ICS feeds */}
                   <p className="font-medium">{selectedEvent.professor.toLowerCase().includes("staff") ? "TBA / University Staff" : selectedEvent.professor}</p>
                 </div>
               </div>
@@ -577,48 +442,6 @@ export default function MasterTimetablePage() {
                   {isSavingSettings ? "Saving..." : "Save Links"}
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Theme Customization Modal */}
-      {isThemeModalOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity" onClick={() => setIsThemeModalOpen(false)}>
-          <div className="glass-panel p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-6 relative z-10">
-              <h3 className="text-2xl font-bold text-theme-text">Application Theme</h3>
-              <button onClick={() => setIsThemeModalOpen(false)} className="text-theme-muted hover:text-theme-text transition-colors active:scale-95 text-xl">✕</button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 relative z-10">
-              {[
-                { id: "default", label: "Glassmorphism", hex: "#a855f7", shadow: "rgba(168,85,247,0.4)" },
-                { id: "ice", label: "Arctic Frost", hex: "#38bdf8", shadow: "rgba(56,189,248,0.4)" },
-                { id: "sakura", label: "Midnight Blossom", hex: "#ffb7c5", shadow: "rgba(255,183,197,0.6)" },
-                { id: "amber", label: "Cyber Terminal", hex: "#ffb000", shadow: "rgba(255,176,0,0.5)" }
-              ].map((theme) => {
-                const isSelected = currentTheme === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    onClick={() => {
-                      setCurrentTheme(theme.id);
-                      document.documentElement.setAttribute('data-theme', theme.id);
-                    }}
-                    className={`py-4 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all duration-300 ${isSelected ? 'scale-105' : 'bg-black/40 border-theme-border text-theme-muted hover:border-theme-primary/50 hover:text-theme-text'}`}
-                    style={isSelected ? { backgroundColor: `${theme.hex}20`, borderColor: theme.hex, color: theme.hex, boxShadow: `0 0 20px ${theme.shadow}` } : {}}
-                  >
-                    {theme.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-8 relative z-10">
-              <button onClick={handleSaveTheme} className="w-full py-3 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
-                Save Appearance
-              </button>
             </div>
           </div>
         </div>

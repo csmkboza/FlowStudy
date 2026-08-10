@@ -38,6 +38,24 @@ class ICSLinksUpdate(BaseModel):
     canvas_ics_url: str | None = None
     timetable_ics_url: str | None = None
 
+class UserSettingsUpdate(BaseModel):
+    theme: Optional[str] = None
+    course: Optional[str] = None
+
+@router.put("/settings")
+def update_user_settings(
+    settings: UserSettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    if settings.theme is not None:
+        current_user.theme = settings.theme
+    if settings.course is not None:
+        current_user.course = settings.course
+
+    db.commit()
+    return {"message": "Settings updated successfully"}
+
 @router.patch("/settings/ics-links")
 def update_ics_links(
     links: ICSLinksUpdate,

@@ -19,3 +19,4 @@ class User(Base):
     level = Column(Integer, default=1)
     xp = Column(Integer, default=0)
     theme = Column(String, default="default")
+    course = Column(String, nullable=True)
