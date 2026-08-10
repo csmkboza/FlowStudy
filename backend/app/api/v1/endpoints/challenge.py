@@ -1,10 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
-from app.schemas.challenge import ChallengeRequest, ChallengeResponse, QuestionOption
+from app.schemas.challenge import ChallengeRequest, ChallengeResponse
 from app.api.deps import get_current_user
 from app.models.user import User
-import json
-from json import JSONDecodeError
-from app.services.ai_service import client
+from app.services.ai_service import AIService
 
 router = APIRouter()
 
@@ -13,53 +11,33 @@ async def generate_challenge(
     request: ChallengeRequest,
     current_user: User = Depends(get_current_user),
 ):
-    """
-    Generates a custom JSON quiz based on the requested university module and topics.
-    """
-
-    system_prompt = f"""
-    You are an expert university professor specializing in the field of "{request.module_name}". 
-    Generate {request.question_count} multiple-choice questions at a {request.difficulty} university difficulty level.
-    Focus strictly on these topics: {', '.join(request.topics)}.
-
-    Return a raw JSON array containing exactly {request.question_count} objects matching this exact schema:
-    [
-      {{
-        "id": 1,
-        "type": "multiple_choice",
-        "question": "...",
-        "options": ["A", "B", "C", "D"],
-        "correctAnswer": "...",
-        "explanation": "..."
-      }}
-    ]
-    Make the incorrect options plausible and educational. Do not include markdown blocks.
-    """
-
     try:
-        response = await client.aio.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=system_prompt,
-            config={
-                "response_mime_type": "application/json"
-            }
+        questions = await AIService.generate_arena_questions(
+            module_name=request.module_name,
+            topics=request.topics,
+            diff=request.difficulty,
+            course=request.course,
+            level=request.level,
+            question_count=request.question_count,
         )
 
-        raw_text = response.text.strip()
-        parsed = json.loads(raw_text)
+        if isinstance(questions, dict) and "questions" in questions:
+            questions = questions["questions"]
+        elif not isinstance(questions, list):
+            raise ValueError("Unexpected AI response format")
 
-        if isinstance(parsed, dict) and "questions" in parsed:
-            questions = parsed["questions"]
-        elif isinstance(parsed, list):
-            questions = parsed
-        else:
-            raise ValueError("Unexpected JSON structure returned by AI")
+        normalized_questions = []
+        for question in questions:
+            if not isinstance(question, dict):
+                raise ValueError("Unexpected question format")
+            normalized_question = dict(question)
+            if "correctAnswer" not in normalized_question and "correct_answer" in normalized_question:
+                normalized_question["correctAnswer"] = normalized_question.pop("correct_answer")
+            normalized_questions.append(normalized_question)
 
-        return ChallengeResponse(questions=questions)
+        return ChallengeResponse(questions=normalized_questions)
 
-    except JSONDecodeError as e:
-        raise HTTPException(status_code=502, detail=f"AI returned invalid JSON: {e}")
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"Unexpected AI response format: {e}")
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate challenge: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

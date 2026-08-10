@@ -3,14 +3,14 @@ from enum import Enum
 from pydantic import BaseModel
 
 class StatusEnum(str, Enum):
-    PENDING = "PENDING"
-    IN_PROGRESS = "IN_PROGRESS"
-    COMPLETED = "COMPLETED"
+    PENDING = "todo"
+    IN_PROGRESS = "in-progress"
+    COMPLETED = "completed"
 
 class PriorityEnum(str, Enum):
-    LOW = "LOW"
-    MEDIUM = "MEDIUM"
-    HIGH = "HIGH"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
 
 class AssignmentBase(BaseModel):
     title: str

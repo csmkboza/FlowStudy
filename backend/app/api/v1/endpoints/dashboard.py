@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 from sqlalchemy import cast, String
 from app.db.database import get_db
@@ -120,7 +122,7 @@ async def get_dashboard_response(
             needs_new_briefing = True
 
     if not needs_new_briefing:
-        response_data.triage_prompt = raw_prompt 
+        response_data.triage_prompt = None
     else:
         ai_response = await AIService.generate_study_plan(raw_prompt)
         response_data.triage_prompt = ai_response
@@ -157,13 +159,17 @@ async def get_live_timetable(current_user: User = Depends(get_current_user)):
         print(f"Error fetching Timetable ICS: {e}")
         raise HTTPException(status_code=500, detail="Failed to sync with University Timetable")
 
+limiter = Limiter(key_func=get_remote_address)
+
 @router.post("/chat/")
+@limiter.limit("10/minute")
 async def send_chat_message(
-    request: ChatRequest,
+    request: Request,
+    chat_request: ChatRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    user_msg = ChatMessage(user_id=current_user.id, role="user", content=request.message)
+    user_msg = ChatMessage(user_id=current_user.id, role="user", content=chat_request.message)
     db.add(user_msg)
     db.commit()
 
@@ -178,9 +184,9 @@ async def send_chat_message(
         if msg.id != user_msg.id:
             transcript += f"{msg.role.upper()}: {msg.content}\n\n"
             
-    full_prompt = f"{transcript}\n\nCURRENT USER MESSAGE: {request.message}"
+    full_prompt = f"{transcript}\n\nCURRENT USER MESSAGE: {chat_request.message}"
     if len(recent_history) <= 1:
-        full_prompt = request.message
+        full_prompt = chat_request.message
     
     payload = await AIService.generate_chat_response(current_user, db, full_prompt)
 

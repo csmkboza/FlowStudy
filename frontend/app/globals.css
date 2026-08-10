@@ -10,6 +10,9 @@
   .animate-showcase {
     animation: showcase-enter 8s ease-in-out infinite;
   }
+  .animate-shake {
+    animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+  }
 }
 
 @keyframes fadeInUp {
@@ -28,6 +31,12 @@
   40% { opacity: 1; transform: translateY(0); }
   50% { opacity: 0; transform: translateY(-8px); }
   100% { opacity: 0; transform: translateY(-8px); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
 
 /* ========================================= */
@@ -181,7 +190,6 @@
   100% { background-position: 0% 50%; }
 }
 [data-theme="default"] .theme-effect-bg {
-  /* Severely dimmed from 0.1 to 0.03 for subtle elegance */
   background: linear-gradient(45deg, rgba(168,85,247,0.03), rgba(236,72,153,0.03), rgba(168,85,247,0.03));
   background-size: 200% 200%;
   animation: fluid-flow 15s ease infinite;
@@ -207,16 +215,16 @@
   background-size: 100px 100px, 150px 150px, 200px 200px;
   animation: frost-fall 15s linear infinite;
   box-shadow: inset 0 0 150px rgba(56, 189, 248, 0.15);
-  opacity: 0.4; /* Softened */
+  opacity: 0.4;
 }
 
 /* 3. Drifting Cherry Blossoms with Wind Gusts */
 @keyframes petal-drift {
   0% { background-position: 0px 0px, 0px 0px; }
-  25% { background-position: 120px 150px, -80px 150px; } /* Sharp wind gust right */
-  50% { background-position: 150px 300px, -150px 300px; } /* Wind stalls, falls straight */
-  75% { background-position: 270px 450px, -230px 450px; } /* Sharp wind gust right */
-  100% { background-position: 300px 600px, -300px 600px; } /* Final seamless looping coordinates */
+  25% { background-position: 120px 150px, -80px 150px; } 
+  50% { background-position: 150px 300px, -150px 300px; } 
+  75% { background-position: 270px 450px, -230px 450px; } 
+  100% { background-position: 300px 600px, -300px 600px; } 
 }
 [data-theme="sakura"] .theme-effect-bg {
   background-image: 
@@ -224,7 +232,7 @@
     radial-gradient(ellipse at center, rgba(255, 141, 161, 0.6) 1.5px, transparent 3px);
   background-size: 100px 100px, 150px 150px;
   animation: petal-drift 20s linear infinite;
-  opacity: 0.35; /* Softened */
+  opacity: 0.35;
 }
 
 /* 4. Smooth Data Rain (Cyber Terminal) */

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { DEGREE_TYPES, normalizeProgramCourse, PROGRAM_SUBJECTS } from "../../lib/programCourse";
 
 // Define strict typing for the University object
 type UniversityOption = {
@@ -19,18 +20,6 @@ const OTHER_UNIVERSITY: UniversityOption = {
   lms_placeholder: "https://your-uni.instructure.com/feeds/...",
   timetable_placeholder: "https://timetable.your-uni.ac.uk/api/..."
 };
-
-// Standardized list for autocomplete
-const STANDARD_SUBJECTS = [
-  "Architecture", "Biology", "Business Administration", "Chemistry", 
-  "Computer Science", "Design", "Economics", "Engineering", 
-  "English Literature", "History", "History of Art", "Law", 
-  "Mathematics", "Medicine", "Nursing", "Physics", "Psychology", "Sociology"
-];
-
-const DEGREE_TYPES = [
-  "BSc", "BA", "BEng", "LLB", "MBChB", "MSc", "MA", "MEng", "LLM", "PhD", "Foundation", "Other"
-];
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -90,10 +79,15 @@ export default function OnboardingPage() {
   // Live filter standard subjects
   const filteredSubjects = useMemo(() => {
     if (!courseName) return [];
-    return STANDARD_SUBJECTS.filter(subject => 
+    return PROGRAM_SUBJECTS.filter(subject => 
       subject.toLowerCase().includes(courseName.toLowerCase())
     );
   }, [courseName]);
+
+  const handleSubjectSelect = (subject: string) => {
+    setCourseName(subject);
+    setShowCourseSuggestions(false);
+  };
 
   const handleCompleteSetup = async () => {
     if (!selectedUni || !degreeType || !courseName.trim()) return;
@@ -121,7 +115,7 @@ export default function OnboardingPage() {
 
       // 2. Save Normalized Course & Sync Theme
       const currentTheme = localStorage.getItem('flowstudy_theme') || 'default';
-      const normalizedCourse = `${degreeType} ${courseName.trim()}`;
+      const normalizedCourse = normalizeProgramCourse(degreeType, courseName);
       
       const profileRes = await fetch("http://localhost:8000/api/v1/users/settings", {
         method: "PUT",
@@ -146,7 +140,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen overflow-y-auto custom-scrollbar bg-theme-main flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-500">
+    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-500">
       
       <div className="theme-effect-bg"></div>
       
@@ -209,7 +203,7 @@ export default function OnboardingPage() {
                   setShowCourseSuggestions(true);
                 }}
                 onFocus={() => setShowCourseSuggestions(true)}
-                onBlur={() => setTimeout(() => setShowCourseSuggestions(false), 200)}
+                onBlur={() => setTimeout(() => setShowCourseSuggestions(false), 150)}
                 className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner relative z-20"
                 placeholder="Specify your field of study..."
               />
@@ -221,10 +215,9 @@ export default function OnboardingPage() {
                     <button
                       type="button"
                       key={subject}
-                      onClick={() => {
-                        setCourseName(subject);
-                        setShowCourseSuggestions(false);
-                      }}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={() => handleSubjectSelect(subject)}
                       className="w-full text-left px-4 py-3 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
                     >
                       {subject}
