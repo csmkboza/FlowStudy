@@ -35,7 +35,7 @@ type DashboardData = {
 
 export default function MasterTimetablePage() {
   const router = useRouter();
-  
+
   // Timetable State
   const [events, setEvents] = useState<TimetableEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -43,7 +43,7 @@ export default function MasterTimetablePage() {
   const [selectedEvent, setSelectedEvent] = useState<TimetableEvent | null>(null);
   const [currentTimeOffset, setCurrentTimeOffset] = useState<number | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
-  
+
   // Settings & Forms
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -86,7 +86,7 @@ export default function MasterTimetablePage() {
         }
 
         const data = await response.json();
-        
+
         // Cache fresh data and update UI
         localStorage.setItem("flowstudy_timetable", JSON.stringify(data));
         setEvents(data);
@@ -96,7 +96,7 @@ export default function MasterTimetablePage() {
         setIsLoading(false);
       }
     };
-    
+
     fetchLiveTimetable();
   }, [router]);
 
@@ -209,11 +209,11 @@ export default function MasterTimetablePage() {
   };
 
   return (
-    <div className="h-screen overflow-x-auto overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
-      
+    <div className="h-screen overflow-x-hidden overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
+
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
-      
+
       {/* Decorative Glows */}
       <div className="absolute top-1/4 right-1/4 w-[600px] h-[600px] bg-theme-primary/5 rounded-full blur-[120px] pointer-events-none -z-10"></div>
 
@@ -260,82 +260,141 @@ export default function MasterTimetablePage() {
       </header>
 
       {/* Main Calendar Area */}
-      <div className="p-4 relative animate-fade-in-up">
+      <div className="p-4 relative animate-fade-in-up max-w-7xl mx-auto w-full pb-20">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center h-full space-y-4">
+          <div className="flex flex-col items-center justify-center h-64 space-y-4">
             <div className="w-12 h-12 border-4 border-theme-primary/30 border-t-theme-primary rounded-full animate-spin shadow-xp-glow"></div>
             <p className="text-theme-muted font-medium tracking-wide animate-pulse">Syncing Schedule...</p>
           </div>
         ) : error ? (
-          <div className="max-w-7xl mx-auto mt-10 p-6 glass-panel !bg-red-500/10 !border-red-500/30 text-center">
+          <div className="mt-10 p-6 glass-panel !bg-red-500/10 !border-red-500/30 text-center">
             <p className="text-red-500 mb-4 font-bold">{error}</p>
           </div>
         ) : (
-          <div className="min-w-[800px] max-w-7xl mx-auto glass-panel overflow-hidden flex flex-col">
+          <>
+            {/* MOBILE LAYOUT: Vertical Stack (Visible only on small screens) */}
+            <div className="flex lg:hidden flex-col gap-6">
+              {weekDates.map(dayObj => {
+                const dayEvents = events
+                  .filter(e => e.date === dayObj.dateStr)
+                  .sort((a, b) => a.startTime.localeCompare(b.startTime)); // Sort chronologically
 
-            {/* Day Headers with Dates */}
-            <div className="flex border-b border-theme-border bg-black/10">
-              <div className="w-20 shrink-0 border-r border-theme-border"></div>
-              {weekDates.map(dayObj => (
-                <div key={dayObj.dateStr} className={`flex-1 py-4 text-center border-r border-theme-border last:border-r-0 ${dayObj.isToday ? 'bg-theme-primary/10 shadow-inner' : ''}`}>
-                  <span className={`block text-xs font-bold uppercase tracking-wider ${dayObj.isToday ? 'text-theme-primary' : 'text-theme-muted'}`}>
-                    {dayObj.dayName}
-                  </span>
-                  <span className={`text-sm font-semibold ${dayObj.isToday ? 'text-theme-text' : 'text-theme-muted'}`}>
-                    {dayObj.displayDate}
-                  </span>
-                </div>
-              ))}
+                return (
+                  <div key={dayObj.dateStr} className={`glass-panel p-5 flex flex-col gap-4 relative overflow-hidden ${dayObj.isToday ? 'border-theme-primary/50 shadow-[0_0_15px_rgba(var(--primary-color),0.1)]' : ''}`}>
+                    {/* Today Highlight Line */}
+                    {dayObj.isToday && <div className="absolute top-0 left-0 w-1 h-full bg-theme-primary"></div>}
+                    
+                    <div className="border-b border-theme-border pb-3 flex justify-between items-end">
+                      <div>
+                        <h3 className={`text-xl font-bold tracking-tight ${dayObj.isToday ? 'text-theme-primary' : 'text-theme-text'}`}>
+                          {dayObj.dayName}
+                        </h3>
+                        {dayObj.isToday && <span className="text-[10px] uppercase tracking-widest font-bold text-theme-primary animate-pulse">Current Day</span>}
+                      </div>
+                      <span className="text-sm text-theme-muted font-semibold">{dayObj.displayDate}</span>
+                    </div>
+
+                    {dayEvents.length === 0 ? (
+                      <div className="py-4 flex flex-col items-center justify-center text-theme-muted/50">
+                        <svg className="w-8 h-8 mb-2 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 13l4 4L19 7" /></svg>
+                        <p className="text-sm italic">No classes scheduled.</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-3">
+                        {dayEvents.map(event => (
+                          <div 
+                            key={event.id} 
+                            onClick={() => setSelectedEvent(event)} 
+                            className={`p-4 rounded-2xl border shadow-sm cursor-pointer hover:scale-[1.02] transition-transform flex flex-col ${getEventColors(event.type)}`}
+                          >
+                            <div className="flex justify-between items-start mb-2.5">
+                              <span className="text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-black/20 rounded-lg shadow-inner">
+                                {event.type}
+                              </span>
+                              <span className="text-xs font-bold bg-black/20 px-2 py-1 rounded-md shadow-inner text-theme-text border border-theme-border/50">
+                                {event.startTime} - {event.endTime}
+                              </span>
+                            </div>
+                            <h4 className="font-bold text-sm leading-snug mb-2 text-theme-text">{event.title}</h4>
+                            <div className="flex items-center gap-2 text-xs font-medium opacity-90 mt-auto">
+                              <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                              <span className="truncate">{event.location}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Grid Body */}
-            <div className="flex relative bg-black/5">
-              <div className="w-20 shrink-0 border-r border-theme-border bg-black/10">
-                {timeLabels.map(hour => (
-                  <div key={hour} className="text-xs font-semibold text-theme-muted opacity-70 text-right pr-3 relative" style={{ height: ROW_HEIGHT }}>
-                    <span className="absolute -top-2 right-3">{hour}:00</span>
+            {/* DESKTOP LAYOUT: Traditional Grid (Visible only on lg+ screens) */}
+            <div className="hidden lg:flex min-w-[800px] glass-panel overflow-hidden flex-col">
+              {/* Day Headers with Dates */}
+              <div className="flex border-b border-theme-border bg-black/10">
+                <div className="w-20 shrink-0 border-r border-theme-border"></div>
+                {weekDates.map(dayObj => (
+                  <div key={dayObj.dateStr} className={`flex-1 py-4 text-center border-r border-theme-border last:border-r-0 ${dayObj.isToday ? 'bg-theme-primary/10 shadow-inner' : ''}`}>
+                    <span className={`block text-xs font-bold uppercase tracking-wider ${dayObj.isToday ? 'text-theme-primary' : 'text-theme-muted'}`}>
+                      {dayObj.dayName}
+                    </span>
+                    <span className={`text-sm font-semibold ${dayObj.isToday ? 'text-theme-text' : 'text-theme-muted'}`}>
+                      {dayObj.displayDate}
+                    </span>
                   </div>
                 ))}
               </div>
 
-              <div className="flex-1 flex relative">
-                <div className="absolute inset-0 pointer-events-none flex flex-col z-0">
+              {/* Grid Body */}
+              <div className="flex relative bg-black/5">
+                <div className="w-20 shrink-0 border-r border-theme-border bg-black/10">
                   {timeLabels.map(hour => (
-                    <div key={hour} className="w-full border-t border-theme-border opacity-50" style={{ height: ROW_HEIGHT }}></div>
+                    <div key={hour} className="text-xs font-semibold text-theme-muted opacity-70 text-right pr-3 relative" style={{ height: ROW_HEIGHT }}>
+                      <span className="absolute -top-2 right-3">{hour}:00</span>
+                    </div>
                   ))}
                 </div>
 
-                {/* Current Time Red Line */}
-                {currentTimeOffset !== null && weekDates.some(d => d.isToday) && (
-                  <div className="absolute left-0 right-0 z-30 pointer-events-none flex items-center" style={{ top: `${currentTimeOffset}px`, transform: 'translateY(-50%)' }}>
-                    <div className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_12px_rgba(239,68,68,1),0_0_20px_rgba(239,68,68,0.6)] -ml-[5px]"></div>
-                    <div className="flex-1 h-[2px] bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8),0_0_15px_rgba(239,68,68,0.5)]"></div>
-                  </div>
-                )}
-
-                {/* Vertical Columns & Events filtered by Date */}
-                {weekDates.map(dayObj => (
-                  <div key={dayObj.dateStr} className={`flex-1 border-r border-theme-border last:border-r-0 relative z-20 ${dayObj.isToday ? 'bg-theme-primary/5' : ''}`}>
-                    {events.filter(e => e.date === dayObj.dateStr).map(event => (
-                      <div
-                        key={event.id}
-                        onClick={() => setSelectedEvent(event)}
-                        className={`absolute left-1 right-1 rounded-xl border p-2.5 shadow-lg cursor-pointer transition-all overflow-hidden backdrop-blur-md flex flex-col hover:scale-[1.02] hover:z-30 ${getEventColors(event.type)}`}
-                        style={getEventStyles(event.startTime, event.endTime)}
-                      >
-                        <div className="flex justify-between items-start mb-1">
-                          <span className="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 bg-black/20 rounded-md truncate shadow-inner">
-                            {event.type}
-                          </span>
-                        </div>
-                        <h3 className="text-xs font-bold leading-tight mb-1 drop-shadow-sm">{event.title}</h3>
-                      </div>
+                <div className="flex-1 flex relative">
+                  <div className="absolute inset-0 pointer-events-none flex flex-col z-0">
+                    {timeLabels.map(hour => (
+                      <div key={hour} className="w-full border-t border-theme-border opacity-50" style={{ height: ROW_HEIGHT }}></div>
                     ))}
                   </div>
-                ))}
+
+                  {/* Current Time Red Line */}
+                  {currentTimeOffset !== null && weekDates.some(d => d.isToday) && (
+                    <div className="absolute left-0 right-0 z-30 pointer-events-none flex items-center" style={{ top: `${currentTimeOffset}px`, transform: 'translateY(-50%)' }}>
+                      <div className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_12px_rgba(239,68,68,1),0_0_20px_rgba(239,68,68,0.6)] -ml-[5px]"></div>
+                      <div className="flex-1 h-[2px] bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8),0_0_15px_rgba(239,68,68,0.5)]"></div>
+                    </div>
+                  )}
+
+                  {/* Vertical Columns & Events filtered by Date */}
+                  {weekDates.map(dayObj => (
+                    <div key={dayObj.dateStr} className={`flex-1 border-r border-theme-border last:border-r-0 relative z-20 ${dayObj.isToday ? 'bg-theme-primary/5' : ''}`}>
+                      {events.filter(e => e.date === dayObj.dateStr).map(event => (
+                        <div
+                          key={event.id}
+                          onClick={() => setSelectedEvent(event)}
+                          className={`absolute left-1 right-1 rounded-xl border p-2.5 shadow-lg cursor-pointer transition-all overflow-hidden backdrop-blur-md flex flex-col hover:scale-[1.02] hover:z-30 ${getEventColors(event.type)}`}
+                          style={getEventStyles(event.startTime, event.endTime)}
+                        >
+                          <div className="flex justify-between items-start mb-1">
+                            <span className="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 bg-black/20 rounded-md truncate shadow-inner">
+                              {event.type}
+                            </span>
+                          </div>
+                          <h3 className="text-xs font-bold leading-tight mb-1 drop-shadow-sm">{event.title}</h3>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          </>
         )}
       </div>
 
