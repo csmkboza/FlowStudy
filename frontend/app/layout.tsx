@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
+import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
   title: "FlowStudy | Command Center",
@@ -42,6 +43,7 @@ export default function RootLayout({
       </head>
       <body className="bg-theme-main text-theme-text antialiased selection:bg-theme-primary/30 min-h-screen">
         <FlowSoundProvider>{children}</FlowSoundProvider>
+        <Analytics />
       </body>
     </html>
   );
