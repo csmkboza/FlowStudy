@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/dashboard/', '/timetable/', '/assignments/'],
     },
-    sitemap: 'https://your-domain.com/sitemap.xml',
+    sitemap: 'https://flowstudy.co.uk/sitemap.xml',
   };
 }

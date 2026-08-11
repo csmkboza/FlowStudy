@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     siteName: 'FlowStudy',
     images: [
       {
-        url: '/og-image.png', // Remember to place a 1200x630px image in your public/ folder
+        url: '/og-image.png',
         width: 1200,
         height: 630,
       },
