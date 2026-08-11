@@ -229,7 +229,6 @@ export default function OnboardingPage() {
                       onPointerDown={(e) => e.preventDefault()}
                       onClick={() => {
                         handleSubjectSelect(subject);
-                        setShowCourseSuggestions(true);
                       }}
                       className="w-full text-left px-4 py-3 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
                     >
