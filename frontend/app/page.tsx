@@ -90,7 +90,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
+    <div className="h-screen overflow-y-auto overflow-x-hidden custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
 
       {/* Dynamic Cursor Glow */}
       {isClient && (
