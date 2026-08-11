@@ -180,7 +180,7 @@ export default function Navbar() {
                   </Link>
                 )}
 
-                {/* Mobile-only Play Button on Home Page (Hidden on Desktop via md:hidden) */}
+                {/* Mobile-only Play Button on Home Page */}
                 {pathname === "/" && (
                   <button 
                     onClick={togglePlayback} 
@@ -196,9 +196,12 @@ export default function Navbar() {
                   </button>
                 )}
 
-                <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Toggle Theme">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
-                </button>
+                {/* Appearance Button (Hidden if logged in AND on home page) */}
+                {!(isLoggedIn && pathname === "/") && (
+                  <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Toggle Theme">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
+                  </button>
+                )}
 
                 {/* Dedicated Sign Out Escape Hatch on Desktop */}
                 <button onClick={handleLogout} className="hidden md:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:bg-red-500/10 text-theme-text hover:text-red-400 transition-all hover:border-red-500/30 active:scale-95 !rounded-xl">
@@ -253,7 +256,7 @@ export default function Navbar() {
                 Sign Out
               </button>
 
-              {/* Social Links Added Below Sign Out */}
+              {/* Social Links Below Sign Out */}
               <div className="flex items-center justify-around pt-3 mt-1 border-t border-theme-border/50">
                 <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-semibold text-theme-muted hover:text-theme-primary transition-colors py-1">
                   <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
