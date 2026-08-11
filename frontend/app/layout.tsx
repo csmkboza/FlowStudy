@@ -5,14 +5,26 @@ import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
 
 export const metadata: Metadata = {
-  title: 'FlowStudy | Flow State Unveiled',
+  title: {
+    template: '%s | FlowStudy',
+    default: 'FlowStudy | Flow State Unveiled',
+  },
   description: 'Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.',
+  keywords: ['student dashboard', 'university timetable', 'gamified study', 'study tracker', 'pomodoro timer', 'academic workflow', 'UK university'],
+  authors: [{ name: 'Kazım Güneş Bozan' }],
   metadataBase: new URL('https://flowstudy.co.uk'),
   openGraph: {
     title: 'FlowStudy',
     description: 'Level up your Academic Workflow with AI study guidance, Kanban assignments, and gamified challenges.',
     url: 'https://flowstudy.co.uk',
     siteName: 'FlowStudy',
+    images: [
+      {
+        url: '/og-image.png', // Remember to place a 1200x630px image in your public/ folder
+        width: 1200,
+        height: 630,
+      },
+    ],
     locale: 'en_GB',
     type: 'website',
   },
@@ -20,6 +32,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'FlowStudy',
     description: 'Gamified academic command center for UK university students.',
+    images: ['/og-image.png'],
   },
 };
 
@@ -41,7 +54,6 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/favicon.ico" />
         <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#0f172a" />
         <link rel="apple-touch-icon" href="/icon-192x192.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta
