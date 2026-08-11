@@ -32,7 +32,7 @@ export default function Navbar() {
     sessionStorage.removeItem("flowstudy_triage_done");
     setIsLoggedIn(false);
     setIsNavOpen(false);
-    router.push("/login");
+    router.push("/");
   };
 
   const handleSaveTheme = async () => {

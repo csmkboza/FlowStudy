@@ -4,8 +4,22 @@ import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
 
 export const metadata: Metadata = {
-  title: "FlowStudy | Command Center",
-  description: "Master your academic workflow with AI.",
+  title: 'FlowStudy | Gamified Academic Command Center',
+  description: 'Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.',
+  metadataBase: new URL('https://flowstudy.co.uk'),
+  openGraph: {
+    title: 'FlowStudy',
+    description: 'Level up your Academic Workflow with AI study guidance, Kanban assignments, and gamified challenges.',
+    url: 'https://flowstudy.co.uk',
+    siteName: 'FlowStudy',
+    locale: 'en_GB',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'FlowStudy',
+    description: 'Gamified academic command center for UK university students.',
+  },
 };
 
 export default function RootLayout({
