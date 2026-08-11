@@ -19,10 +19,20 @@ export default function Navbar() {
   const { isPlaying, isMuted, volume, togglePlayback, toggleMute, setVolume, refreshStream } = useFlowSound();
 
   useEffect(() => {
-    setMounted(true); // Tells Next.js the client has successfully hydrated
-    setIsLoggedIn(!!localStorage.getItem("flowstudy_token"));
+    setMounted(true);
+    
+    // Function to check auth state across tabs
+    const checkAuthStatus = () => {
+      setIsLoggedIn(!!localStorage.getItem("flowstudy_token"));
+    };
+    
+    checkAuthStatus();
     const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
     setCurrentTheme(activeTheme);
+
+    // Listen for sign-outs in other tabs
+    window.addEventListener("storage", checkAuthStatus);
+    return () => window.removeEventListener("storage", checkAuthStatus);
   }, [pathname]);
 
   const handleLogout = () => {
@@ -68,19 +78,20 @@ export default function Navbar() {
   return (
     <>
       <nav className="max-w-7xl w-full mx-auto px-6 py-6 flex justify-between items-center relative z-40 shrink-0">
-        <div className="flex items-center gap-4">
-          {/* Prevent Hydration Mismatch on Hamburger Menu */}
-          {mounted && isLoggedIn && (
+        
+        {/* LEFT SIDE: Hamburger & Logo */}
+        <div className="flex items-center">
+          <div className={`transition-all duration-500 overflow-hidden flex items-center ${mounted && isLoggedIn ? 'w-12 opacity-100' : 'w-0 opacity-0'}`}>
             <button
               onClick={() => setIsNavOpen(true)}
-              className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text shadow-sm active:scale-95 !rounded-xl"
+              className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text shadow-sm active:scale-95 !rounded-xl shrink-0"
               aria-label="Open navigation menu"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-          )}
+          </div>
           <Link 
             href={mounted && isLoggedIn ? "/dashboard" : "/"} 
             onClick={(e) => handleSmoothScroll(e, mounted && isLoggedIn ? "/dashboard" : "/")}
@@ -92,7 +103,7 @@ export default function Navbar() {
           </Link>
         </div>
         
-        {/* Desktop Audio Player */}
+        {/* CENTER: Audio Player */}
         <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-3 px-4 py-2.5 rounded-full glass-panel min-w-[360px]">
           <button type="button" onClick={refreshStream} aria-label="Refresh FlowSound track" className="text-theme-muted hover:text-theme-text transition-colors" title="Resync Live Stream">
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 11a8.1 8.1 0 0 0-14.7-4.7L3 8m0 0V3m0 5h5m-4 5a8.1 8.1 0 0 0 14.7 4.7L21 16m0 0v5m0-5h-5" /></svg>
@@ -136,8 +147,10 @@ export default function Navbar() {
           </button>
         </div>
 
-        <div className="flex items-center gap-4 sm:gap-6">
-          <div className="hidden md:flex items-center gap-3 mr-2 px-4 py-2 rounded-full bg-theme-text/5 border border-theme-text/10 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.18)] ring-1 ring-theme-text/5">
+        {/* RIGHT SIDE: Navigation & Actions */}
+        <div className="flex items-center gap-4 sm:gap-5">
+          {/* Hide social links on medium screens so audio player has room */}
+          <div className="hidden lg:flex items-center gap-3 mr-1 px-4 py-2 rounded-full bg-theme-text/5 border border-theme-text/10 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.18)] ring-1 ring-theme-text/5">
             <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" className="text-theme-muted hover:text-theme-primary transition-colors">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
             </a>
@@ -147,9 +160,8 @@ export default function Navbar() {
             </a>
           </div>
 
-          {/* Wait for client to mount before rendering buttons to prevent layout shifting */}
-          {mounted ? (
-            !isLoggedIn ? (
+          <div className={`flex items-center gap-3 transition-opacity duration-500 ${mounted ? 'opacity-100' : 'opacity-0'}`}>
+            {!isLoggedIn ? (
               <>
                 <Link 
                   href={pathname === "/about" ? "/" : "/about"} 
@@ -163,18 +175,20 @@ export default function Navbar() {
             ) : (
               <>
                 {pathname !== "/dashboard" && (
-                  <Link href="/dashboard" onClick={(e) => handleSmoothScroll(e, "/dashboard")} className="hidden sm:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">
+                  <Link href="/dashboard" onClick={(e) => handleSmoothScroll(e, "/dashboard")} className="hidden md:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg> Command Center
                   </Link>
                 )}
-                <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl" aria-label="Toggle Theme">
+                <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Toggle Theme">
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
                 </button>
+                {/* Dedicated Sign Out Escape Hatch on Desktop */}
+                <button onClick={handleLogout} className="hidden md:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:bg-red-500/10 text-theme-text hover:text-red-400 transition-all hover:border-red-500/30 active:scale-95 !rounded-xl">
+                  Sign Out
+                </button>
               </>
-            )
-          ) : (
-            <div className="w-24 h-10 animate-pulse bg-theme-text/5 rounded-xl"></div>
-          )}
+            )}
+          </div>
         </div>
       </nav>
 
