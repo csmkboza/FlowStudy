@@ -154,7 +154,7 @@ export default function HomePage() {
                 x="4" 
                 y="85" 
                 style={{ 
-                  fontFamily: "'Caveat', cursive",
+                  fontFamily: 'var(--font-caveat), cursive',
                   fontSize: '64px',
                   fontWeight: 700,
                   fill: 'var(--primary-color)',
@@ -178,7 +178,7 @@ export default function HomePage() {
             <span className="text-xs font-bold text-theme-muted tracking-widest uppercase">The Gamified Engine is Live</span>
           </div>
 
-          <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold tracking-tighter mb-8 drop-shadow-2xl leading-[1.1]" style={{ fontFamily: "'Caveat', cursive" }}>
+          <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold tracking-tighter mb-8 drop-shadow-2xl leading-[1.1]" style={{ fontFamily: 'var(--font-caveat), cursive' }}>
             Level up your <br className="hidden md:block" />
             <span className="text-transparent bg-clip-text bg-xp-gradient animate-gradient-x inline-block mt-2 md:mt-0">
               Academic Workflow_
