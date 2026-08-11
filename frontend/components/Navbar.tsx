@@ -146,7 +146,13 @@ export default function Navbar() {
 
           {!isLoggedIn ? (
             <>
-              <Link href="/about" onClick={(e) => handleSmoothScroll(e, "/about")} className="hidden sm:block px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">About</Link>
+              <Link 
+                href={pathname === "/about" ? "/" : "/about"} 
+                onClick={(e) => handleSmoothScroll(e, pathname === "/about" ? "/" : "/about")} 
+                className="hidden sm:block px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl"
+              >
+                {pathname === "/about" ? "Home" : "About"}
+              </Link>
               <Link href="/login" className="px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">Sign In</Link>
             </>
           ) : (

@@ -26,12 +26,12 @@ The repository is built on a resilient, decoupled architecture designed for edge
 ## Architecture
 
 \`\`\`text
-Vercel (Next.js Edge / React / Tailwind)
+flowstudy.co.uk (Next.js Edge / Vercel)
                     |
                     | Secure HTTPS API Calls (JWT)
                     v
-Railway (FastAPI / Uvicorn)
-          |             |             |
+api.flowstudy.co.uk (FastAPI / Railway)
+          |                 |                 |
      Neon (PostgreSQL)  ICS feeds    Google Gemini
 \`\`\`
 
@@ -105,7 +105,7 @@ Open [http://localhost:3000](http://localhost:3000). The production commands are
 - Passwords are hashed with bcrypt and login returns a JWT bearer token.
 - Registration, password reset, profile changes, and account deletion use six-digit email OTPs where applicable.
 - User-owned records are filtered by the authenticated user on backend queries.
-- In production, secrets are injected via Vercel and Railway environment variables. CORS is strictly restricted to the deployed Vercel origin, and the API is served exclusively over HTTPS.
+- In production, secrets are injected via Vercel and Railway environment variables. CORS is strictly restricted to the \`flowstudy.co.uk\` origin, and the API is served securely over HTTPS via the \`api.flowstudy.co.uk\` subdomain.
 
 ## Project status
 
@@ -141,7 +141,7 @@ export default function ReadmePage() {
         const h = el.offsetHeight;
         const x = cur.x - w / 2;
         const y = cur.y - h / 2;
-        el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        el.style.transform = `translate3d(${x}px,${y}px, 0)`;
       }
 
       rafRef.current = requestAnimationFrame(animate);
