@@ -5,7 +5,7 @@ import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
 
 export const metadata: Metadata = {
-  title: 'FlowStudy | Gamified Academic Command Center',
+  title: 'FlowStudy | Flow State Unveiled',
   description: 'Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.',
   metadataBase: new URL('https://flowstudy.co.uk'),
   openGraph: {
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: 'only dark',
+  colorScheme: 'dark',
   themeColor: '#0f172a',
   width: 'device-width',
   initialScale: 1,
