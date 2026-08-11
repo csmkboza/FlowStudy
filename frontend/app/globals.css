@@ -102,7 +102,7 @@
     --xp-fill: linear-gradient(to right, #38bdf8, #818cf8);
     --xp-glow: 0 0 15px rgba(56, 189, 248, 0.6);
     --ui-radius: 0.5rem;
-    --font-primary: 'Montserrat', sans-serif;
+    --font-primary: var(--font-montserrat), sans-serif;
     --glass-shadow: 0 24px 80px rgba(2, 6, 23, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 48px rgba(56, 189, 248, 0.05);
     --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, transparent 100%);
   }
@@ -120,7 +120,7 @@
     --xp-fill: linear-gradient(to right, #ffb7c5, #ff8da1);
     --xp-glow: 0 4px 14px rgba(255, 183, 197, 0.3);
     --ui-radius: 2rem;
-    --font-primary: 'Quicksand', sans-serif;
+    --font-primary: var(--font-quicksand), sans-serif;
     --glass-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 183, 197, 0.1), inset 0 0 48px rgba(255, 183, 197, 0.05);
     --glass-highlight: linear-gradient(180deg, rgba(255, 183, 197, 0.08) 0%, transparent 100%);
   }
@@ -138,7 +138,7 @@
     --xp-fill: linear-gradient(to right, #ffb000, #ff6600);
     --xp-glow: 0 0 15px rgba(255, 176, 0, 0.8);
     --ui-radius: 0.25rem;
-    --font-primary: 'Fira Code', monospace;
+    --font-primary: var(--font-fira-code), monospace;
     --glass-shadow: 0 24px 80px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 176, 0, 0.2), inset 0 0 48px rgba(255, 176, 0, 0.05);
     --glass-highlight: linear-gradient(180deg, rgba(255, 176, 0, 0.1) 0%, transparent 100%);
   }

@@ -3,6 +3,36 @@ import type { Viewport } from 'next';
 import Script from "next/script";
 import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
+import { Caveat, Montserrat, Quicksand, Fira_Code } from 'next/font/google';
+
+// Configure the Next.js optimized fonts
+const caveat = Caveat({ 
+  subsets: ['latin'], 
+  weight: '700', 
+  variable: '--font-caveat', 
+  display: 'swap' 
+});
+
+const montserrat = Montserrat({ 
+  subsets: ['latin'], 
+  weight: ['500', '700'], 
+  variable: '--font-montserrat', 
+  display: 'swap' 
+});
+
+const quicksand = Quicksand({ 
+  subsets: ['latin'], 
+  weight: ['500', '700'], 
+  variable: '--font-quicksand', 
+  display: 'swap' 
+});
+
+const firaCode = Fira_Code({ 
+  subsets: ['latin'], 
+  weight: ['500', '700'], 
+  variable: '--font-fira-code', 
+  display: 'swap' 
+});
 
 export const metadata: Metadata = {
   title: {
@@ -50,7 +80,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html 
+      lang="en" 
+      className={`${caveat.variable} ${montserrat.variable} ${quicksand.variable} ${firaCode.variable}`} 
+      suppressHydrationWarning
+    >
       <head>
         <link rel="icon" href="/favicon.ico" />
         <link rel="manifest" href="/manifest.json" />
@@ -60,9 +94,6 @@ export default function RootLayout({
           name="apple-mobile-web-app-status-bar-style"
           content="black-translucent"
         />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Montserrat:wght@500;700&family=Quicksand:wght@500;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet" />
         <Script
           id="theme-initializer"
           strategy="beforeInteractive"
