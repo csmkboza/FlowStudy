@@ -209,7 +209,7 @@ export default function MasterTimetablePage() {
   };
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text flex flex-col font-sans relative transition-colors duration-500">
+    <div className="h-screen overflow-x-auto overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
       
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
@@ -260,7 +260,7 @@ export default function MasterTimetablePage() {
       </header>
 
       {/* Main Calendar Area */}
-      <div className="flex-1 overflow-auto p-4 custom-scrollbar relative animate-fade-in-up">
+      <div className="p-4 relative animate-fade-in-up">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-full space-y-4">
             <div className="w-12 h-12 border-4 border-theme-primary/30 border-t-theme-primary rounded-full animate-spin shadow-xp-glow"></div>
@@ -382,15 +382,20 @@ export default function MasterTimetablePage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 text-sm text-theme-text">
-                <div className="w-8 h-8 rounded-full bg-black/20 flex items-center justify-center text-theme-muted border border-theme-border">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+              {/* Conditionally Render Instructor Block */}
+              {!selectedEvent.professor.toLowerCase().includes("staff") && (
+                <div className="flex items-center gap-3 text-sm text-theme-text">
+                  <div className="w-8 h-8 rounded-full bg-black/20 flex items-center justify-center text-theme-muted border border-theme-border">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-xs text-theme-muted font-bold uppercase tracking-wider">Instructor</p>
+                    <p className="font-medium">{selectedEvent.professor}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs text-theme-muted font-bold uppercase tracking-wider">Instructor</p>
-                  <p className="font-medium">{selectedEvent.professor.toLowerCase().includes("staff") ? "TBA / University Staff" : selectedEvent.professor}</p>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

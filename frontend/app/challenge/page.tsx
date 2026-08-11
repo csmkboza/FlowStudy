@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 // --- Types & Config ---
@@ -21,7 +21,7 @@ const DIFFICULTY_SETTINGS = {
 
 const MAX_DAILY_ARENAS = 3;
 
-export default function ChallengeArena() {
+function ChallengeArenaContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   
@@ -56,10 +56,10 @@ export default function ChallengeArena() {
 
         const token = localStorage.getItem("flowstudy_token");
         
-        const userRes = await fetch("http://localhost:8000/api/v1/users/me", { headers: { "Authorization": `Bearer ${token}` } });
+        const userRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, { headers: { "Authorization": `Bearer ${token}` } });
         const userData = await userRes.json();
 
-        const res = await fetch("http://localhost:8000/api/v1/challenge/generate", {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/challenge/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({
@@ -111,7 +111,6 @@ export default function ChallengeArena() {
     setIsCorrect(correct);
     
     if (correct) {
-      // Scales mathematically so 5 correct answers = Exact config.xpMax
       const xpPerQuestion = Math.round(config.xpMax / questions.length);
       setEarnedXp(prev => prev + xpPerQuestion);
     }
@@ -126,7 +125,6 @@ export default function ChallengeArena() {
     } else {
       setIsFinished(true);
       
-      // Update Daily Tracker
       const today = new Date().toISOString().split('T')[0];
       const lastDate = localStorage.getItem("flowstudy_arena_date");
       const currentCount = lastDate === today ? parseInt(localStorage.getItem("flowstudy_arena_count") || "0") : 0;
@@ -136,7 +134,7 @@ export default function ChallengeArena() {
 
       try {
         const token = localStorage.getItem("flowstudy_token");
-        await fetch("http://localhost:8000/api/v1/users/xp", {
+        await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/xp`, {
           method: "PUT",
           headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({ xp_gained: earnedXp })
@@ -177,7 +175,7 @@ export default function ChallengeArena() {
         <div className={`glass-panel p-10 text-center max-w-md w-full z-10 animate-fade-in-up ${isLimit ? '!bg-amber-500/10 !border-amber-500/30' : '!bg-red-500/10 !border-red-500/30'}`}>
           <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 border ${isLimit ? 'bg-amber-500/20 border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.4)]' : 'bg-red-500/20 border-red-500/40 shadow-[0_0_15px_rgba(239,68,68,0.4)]'}`}>
             <svg className={`w-10 h-10 ${isLimit ? 'text-amber-500' : 'text-red-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              {isLimit ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /> : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />}
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
           </div>
           <h2 className="text-2xl font-bold text-theme-text mb-3">{title}</h2>
@@ -291,5 +289,17 @@ export default function ChallengeArena() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function ChallengeArena() {
+  return (
+    <Suspense fallback={
+      <div className="h-screen flex flex-col items-center justify-center bg-theme-main text-theme-text">
+        <div className="w-16 h-16 border-4 border-theme-border border-t-theme-primary rounded-full animate-spin"></div>
+      </div>
+    }>
+      <ChallengeArenaContent />
+    </Suspense>
   );
 }

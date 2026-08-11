@@ -184,10 +184,9 @@ export default function HomePage() {
             Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.
           </p>
           
-          {/* Mobile Only CTA */}
           <Link
             href="/register"
-            className="sm:hidden inline-block w-full max-w-[200px] px-6 py-3.5 text-sm font-bold bg-theme-primary text-[var(--btn-text)] rounded-xl shadow-xp-glow active:scale-95"
+            className="inline-block mt-2 w-full max-w-[200px] px-6 py-3.5 text-sm font-bold bg-theme-primary text-[var(--btn-text)] rounded-xl shadow-xp-glow active:scale-95"
           >
             Get Started
           </Link>
