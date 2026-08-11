@@ -621,8 +621,9 @@ function DashboardContent() {
 
       {/* Main Grid */}
       <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 lg:h-[calc(100vh-8rem)] lg:min-h-[850px] z-10 px-4 md:px-8">
+        
         {/* LEFT COLUMN: THE GLASS CHAT UI */}
-        <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative h-[70vh] min-h-[500px] lg:h-auto lg:min-h-0">
+        <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative h-[calc(100svh-6rem)] min-h-[600px] lg:h-auto lg:min-h-0">
           <div className="absolute top-0 left-0 right-0 h-1 bg-xp-gradient"></div>
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md z-10 flex justify-between items-center shrink-0">
             <h2 className="text-xl font-bold text-theme-text">FlowStudy Assistant</h2>
