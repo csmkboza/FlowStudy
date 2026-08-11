@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { LANDING_FEATURES, APP_THEMES } from "../lib/constants";
+import dynamic from "next/dynamic";
+import { LANDING_FEATURES } from "../lib/constants";
 import Navbar from "../components/Navbar";
+
+const ThemeModal = dynamic(() => import('../components/ThemeModal'), { ssr: false });
 
 export default function HomePage() {
   const [isClient, setIsClient] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false); // <-- Added Auth State
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const blobRef = useRef<HTMLDivElement | null>(null);
   const targetPos = useRef({ x: 0, y: 0 });
   const currentPos = useRef({ x: 0, y: 0 });
@@ -237,40 +240,14 @@ export default function HomePage() {
         <span className="text-xs font-bold uppercase tracking-wider hidden md:block pr-1">Theme</span>
       </button>
 
-      {/* Theme Customization Modal */}
+      {/* Dynamically Imported Theme Modal */}
       {isThemeModalOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity" onClick={() => setIsThemeModalOpen(false)}>
-          <div className="glass-panel p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up" onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-6 relative z-10">
-              <h3 className="text-2xl font-bold text-theme-text">Preview Theme</h3>
-              <button onClick={() => setIsThemeModalOpen(false)} className="text-theme-muted hover:text-theme-text transition-colors active:scale-95 text-xl">✕</button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 relative z-10">
-              {APP_THEMES.map((theme) => {
-                const isSelected = currentTheme === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    onClick={() => {
-                      setCurrentTheme(theme.id);
-                      document.documentElement.setAttribute('data-theme', theme.id);
-                    }}
-                    className={`py-4 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all duration-300 ${isSelected ? 'scale-105' : 'bg-black/40 border-theme-border text-theme-muted hover:border-theme-primary/50 hover:text-theme-text'}`}
-                    style={isSelected ? { backgroundColor: `${theme.hex}20`, borderColor: theme.hex, color: theme.hex, boxShadow: `0 0 20px ${theme.shadow}` } : {}}
-                  >
-                    {theme.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-8 relative z-10">
-              <button onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
-                Apply Appearance
-              </button>
-            </div>
-          </div>
-        </div>
+        <ThemeModal 
+          currentTheme={currentTheme}
+          setCurrentTheme={setCurrentTheme}
+          handleSaveTheme={handleSaveTheme}
+          closeModal={() => setIsThemeModalOpen(false)}
+        />
       )}
     </div>
   );
