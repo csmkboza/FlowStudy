@@ -179,9 +179,27 @@ export default function Navbar() {
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg> Command Center
                   </Link>
                 )}
-                <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Toggle Theme">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
-                </button>
+
+                {/* Dynamically swap Theme button with Play Music on Home Page */}
+                {pathname === "/" ? (
+                  <button 
+                    onClick={togglePlayback} 
+                    className={`p-2.5 glass-panel hover:brightness-110 transition-all !rounded-xl shrink-0 flex items-center justify-center ${isPlaying ? 'text-theme-primary border-theme-primary/50 shadow-[0_0_15px_rgba(var(--primary-color),0.2)]' : 'text-theme-muted hover:text-theme-primary hover:border-theme-primary/50'}`} 
+                    aria-label="Toggle Music"
+                    title={isPlaying ? "Pause FlowSound" : "Play FlowSound"}
+                  >
+                    {isPlaying ? (
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" /></svg>
+                    ) : (
+                      <svg className="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                    )}
+                  </button>
+                ) : (
+                  <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Toggle Theme">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
+                  </button>
+                )}
+
                 {/* Dedicated Sign Out Escape Hatch on Desktop */}
                 <button onClick={handleLogout} className="hidden md:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:bg-red-500/10 text-theme-text hover:text-red-400 transition-all hover:border-red-500/30 active:scale-95 !rounded-xl">
                   Sign Out
