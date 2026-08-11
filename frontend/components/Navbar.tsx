@@ -12,22 +12,22 @@ const ThemeModal = dynamic(() => import('./ThemeModal'), { ssr: false });
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
-  
+
   const [mounted, setMounted] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState("default");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  
+
   const { isPlaying, isMuted, volume, togglePlayback, toggleMute, setVolume, refreshStream } = useFlowSound();
 
   useEffect(() => {
     setMounted(true);
-    
+
     const checkAuthStatus = () => {
       setIsLoggedIn(!!localStorage.getItem("flowstudy_token"));
     };
-    
+
     checkAuthStatus();
     const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
     setCurrentTheme(activeTheme);
@@ -79,7 +79,7 @@ export default function Navbar() {
   return (
     <>
       <nav className="max-w-7xl w-full mx-auto px-6 py-6 flex justify-between items-center relative z-40 shrink-0">
-        
+
         {/* LEFT SIDE: Hamburger & Logo */}
         <div className="flex items-center">
           <div className={`transition-all duration-500 overflow-hidden flex items-center ${mounted && isLoggedIn ? 'w-12 opacity-100' : 'w-0 opacity-0'}`}>
@@ -93,8 +93,8 @@ export default function Navbar() {
               </svg>
             </button>
           </div>
-          <Link 
-            href={mounted && isLoggedIn ? "/dashboard" : "/"} 
+          <Link
+            href={mounted && isLoggedIn ? "/dashboard" : "/"}
             onClick={(e) => handleSmoothScroll(e, mounted && isLoggedIn ? "/dashboard" : "/")}
             title="Return to Home"
             style={{ fontFamily: 'var(--font-caveat), cursive' }}
@@ -103,7 +103,7 @@ export default function Navbar() {
             FlowStudy⠀
           </Link>
         </div>
-        
+
         {/* CENTER: Audio Player */}
         <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-3 px-4 py-2.5 rounded-full glass-panel min-w-[360px]">
           <button type="button" onClick={refreshStream} aria-label="Refresh FlowSound track" className="text-theme-muted hover:text-theme-text transition-colors" title="Resync Live Stream">
@@ -151,17 +151,19 @@ export default function Navbar() {
         {/* RIGHT SIDE: Navigation & Actions */}
         <div className="flex items-center gap-4 sm:gap-5">
           <div className="hidden lg:flex items-center gap-4 mr-1 px-4 py-2 rounded-full bg-theme-text/5 border border-theme-text/10 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.18)] ring-1 ring-theme-text/5 overflow-visible">
-            
-            {/* GitHub Link with Accessible Label & Hover Tooltip */}
+
+            {/* GitHub Link with Tooltip & Accessibility Label */}
             <div className="relative group">
-              <a 
-                href="https://github.com/csmkboza/" 
-                target="_blank" 
-                rel="noopener noreferrer" 
+              <a
+                href="https://github.com/csmkboza/"
+                target="_blank"
+                rel="noopener noreferrer"
                 aria-label="GitHub Profile"
                 className="text-theme-muted hover:text-theme-primary transition-colors flex items-center justify-center p-1"
               >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" />
+                </svg>
               </a>
               <span aria-hidden="true" className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest bg-theme-panel text-theme-text border border-theme-border rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap z-50">
                 GitHub
@@ -170,16 +172,18 @@ export default function Navbar() {
 
             <span className="text-theme-muted/50 text-sm font-medium select-none px-0.5">|</span>
 
-            {/* LinkedIn Link with Accessible Label & Hover Tooltip */}
+            {/* LinkedIn Link with Tooltip & Accessibility Label */}
             <div className="relative group">
-              <a 
-                href="https://www.linkedin.com/in/kgbozan" 
-                target="_blank" 
-                rel="noopener noreferrer" 
+              <a
+                href="https://www.linkedin.com/in/kgbozan"
+                target="_blank"
+                rel="noopener noreferrer"
                 aria-label="LinkedIn Profile"
                 className="text-theme-muted hover:text-theme-primary transition-colors flex items-center justify-center p-1"
               >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452H16.88v-5.569c0-1.328-.024-3.037-1.853-3.037-1.853 0-2.136 1.447-2.136 2.94v5.666H9.326V9h3.425v1.561h.049c.477-.9 1.637-1.85 3.368-1.85 3.602 0 4.266 2.37 4.266 5.456v6.285ZM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125ZM7.116 20.452H3.558V9h3.558v11.452ZM22.225 0H1.771C.792 0 0 .771 0 1.724v20.553C0 23.228.792 24 1.771 24h20.451C23.206 24 24 23.228 24 22.277V1.724C24 .771 23.206 0 22.225 0Z" /></svg>
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20.447 20.452H16.88v-5.569c0-1.328-.024-3.037-1.853-3.037-1.853 0-2.136 1.447-2.136 2.94v5.666H9.326V9h3.425v1.561h.049c.477-.9 1.637-1.85 3.368-1.85 3.602 0 4.266 2.37 4.266 5.456v6.285ZM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125ZM7.116 20.452H3.558V9h3.558v11.452ZM22.225 0H1.771C.792 0 0 .771 0 1.724v20.553C0 23.228.792 24 1.771 24h20.451C23.206 24 24 23.228 24 22.277V1.724C24 .771 23.206 0 22.225 0Z" />
+                </svg>
               </a>
               <span aria-hidden="true" className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest bg-theme-panel text-theme-text border border-theme-border rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap z-50">
                 LinkedIn
@@ -191,9 +195,9 @@ export default function Navbar() {
           <div className={`flex items-center gap-3 transition-opacity duration-500 ${mounted ? 'opacity-100' : 'opacity-0'}`}>
             {!isLoggedIn ? (
               <>
-                <Link 
-                  href={pathname === "/about" ? "/" : "/about"} 
-                  onClick={(e) => handleSmoothScroll(e, pathname === "/about" ? "/" : "/about")} 
+                <Link
+                  href={pathname === "/about" ? "/" : "/about"}
+                  onClick={(e) => handleSmoothScroll(e, pathname === "/about" ? "/" : "/about")}
                   className="hidden sm:block px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl"
                 >
                   {pathname === "/about" ? "Home" : "About"}
@@ -210,9 +214,9 @@ export default function Navbar() {
 
                 {/* Mobile-only Play Button on Home Page */}
                 {pathname === "/" && (
-                  <button 
-                    onClick={togglePlayback} 
-                    className={`md:hidden p-2.5 glass-panel hover:brightness-110 transition-all !rounded-xl shrink-0 flex items-center justify-center ${isPlaying ? 'text-theme-primary border-theme-primary/50 shadow-[0_0_15px_rgba(var(--primary-color),0.2)]' : 'text-theme-muted hover:text-theme-primary hover:border-theme-primary/50'}`} 
+                  <button
+                    onClick={togglePlayback}
+                    className={`md:hidden p-2.5 glass-panel hover:brightness-110 transition-all !rounded-xl shrink-0 flex items-center justify-center ${isPlaying ? 'text-theme-primary border-theme-primary/50 shadow-[0_0_15px_rgba(var(--primary-color),0.2)]' : 'text-theme-muted hover:text-theme-primary hover:border-theme-primary/50'}`}
                     aria-label="Toggle Music"
                     title={isPlaying ? "Pause FlowSound" : "Play FlowSound"}
                   >
@@ -260,10 +264,10 @@ export default function Navbar() {
               ].map((link) => {
                 const isActive = pathname === link.path;
                 return (
-                  <Link 
-                    key={link.path} 
-                    href={link.path} 
-                    onClick={(e) => handleSmoothScroll(e, link.path)} 
+                  <Link
+                    key={link.path}
+                    href={link.path}
+                    onClick={(e) => handleSmoothScroll(e, link.path)}
                     className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${isActive ? "bg-theme-primary/20 text-theme-primary font-semibold border border-theme-primary/30" : "hover:bg-black/20 text-theme-text border border-transparent hover:border-theme-border"}`}
                   >
                     <svg className={`w-5 h-5 ${isActive ? "" : "opacity-70"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={link.icon} /></svg>
@@ -305,7 +309,7 @@ export default function Navbar() {
 
       {/* RENDER THE DYNAMICALLY IMPORTED MODAL */}
       {isThemeModalOpen && (
-        <ThemeModal 
+        <ThemeModal
           currentTheme={currentTheme}
           setCurrentTheme={setCurrentTheme}
           handleSaveTheme={handleSaveTheme}
