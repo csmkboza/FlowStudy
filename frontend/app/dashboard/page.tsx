@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Navbar from "../../components/Navbar";
+import { useFlowSound } from "../../lib/FlowSoundContext";
 
 // --- Types ---
 type CalendarEvent = { title: string; start_time: string; end_time?: string | null; location: string; };
@@ -46,16 +47,16 @@ const isUniversityEmail = (email: string) => /@.+\.ac\.uk$/i.test(email.trim());
 export default function Dashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  
+
   const [user, setUser] = useState<UserProfile | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-  
+
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
-  
+
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: string, content: string }[]>([]);
   const [isChatLoading, setIsChatLoading] = useState(false);
@@ -63,38 +64,43 @@ export default function Dashboard() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(() => searchParams.get("openSettings") === "1");
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [showArenaSetup, setShowArenaSetup] = useState(false);
   const [showRankModal, setShowRankModal] = useState(false);
-  
+
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  
+
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editUniversity, setEditUniversity] = useState("");
   const [editCourse, setEditCourse] = useState("");
-  
+
   const [emptyFields, setEmptyFields] = useState<string[]>([]);
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [universities, setUniversities] = useState<UniversityOption[]>([]);
-  
+
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
   const [otpPurpose, setOtpPurpose] = useState<"edit" | "delete" | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
   const [otpError, setOtpError] = useState("");
 
   const [toasts, setToasts] = useState<Toast[]>([]);
-  
+
+  // Arena State
   const [arenaConfig, setArenaConfig] = useState({ module: "", topics: "", diff: "medium", isCustomModule: false });
   const [availableModules, setAvailableModules] = useState<string[]>([]);
-  
+  const [topicSuggestions, setTopicSuggestions] = useState<string[]>([]);
+  const [showTopicSuggestions, setShowTopicSuggestions] = useState(false);
+
+  const { isPlaying: isAudioPlaying, isMuted: isAudioMuted, volume: audioVolume, togglePlayback: toggleAudio, toggleMute: toggleAudioMute, setVolume: setAudioVolume, refreshStream } = useFlowSound();
+
   const dropdownRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
 
@@ -112,6 +118,11 @@ export default function Dashboard() {
       setIsHeaderVisible(true);
     }
     setLastScrollY(currentScrollY);
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newVol = parseFloat(e.target.value);
+    setAudioVolume(newVol);
   };
 
   useEffect(() => {
@@ -137,7 +148,7 @@ export default function Dashboard() {
       const token = localStorage.getItem("flowstudy_token");
       if (!token) return;
       try {
-        const response = await fetch("http://localhost:8000/api/v1/users/universities", { headers: { "Authorization": `Bearer ${token}` } });
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/universities`, { headers: { "Authorization": `Bearer ${token}` } });
         if (!response.ok) throw new Error("Failed to load universities");
         const data = await response.json() as UniversityOption[];
         setUniversities([...data, OTHER_UNIVERSITY]);
@@ -155,13 +166,13 @@ export default function Dashboard() {
 
     const cachedData = localStorage.getItem("flowstudy_dashboard");
     if (cachedData) {
-      try { setDashboardData(JSON.parse(cachedData)); setLoading(false); } catch(e) {}
+      try { setDashboardData(JSON.parse(cachedData)); setLoading(false); } catch (e) { }
     }
 
     const fetchDashboard = async (token: string) => {
       try {
         const hasTriage = sessionStorage.getItem("flowstudy_triage_done") === "true";
-        const dashResponse = await fetch("http://localhost:8000/api/v1/dashboard/", {
+        const dashResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/`, {
           headers: { "Authorization": `Bearer ${token}`, "X-Client-Has-Triage": hasTriage ? "true" : "false" }
         });
 
@@ -182,16 +193,21 @@ export default function Dashboard() {
         setAvailableModules(extractedModules);
 
         try {
-          const historyResponse = await fetch("http://localhost:8000/api/v1/dashboard/chat/history", {
+          const historyResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/chat/history`, {
             method: "GET", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
           });
 
           if (historyResponse.ok) {
             const historyData = await historyResponse.json();
             const isSystemPrompt = data.triage_prompt && (data.triage_prompt.includes("RECENT CONVERSATION HISTORY") || data.triage_prompt.includes("DashboardData"));
+            const isSyncComplete = data.canvas_linked && data.timetable_linked;
 
             if (historyData.length > 0) {
               setChatHistory(historyData);
+              setAiStatus("online");
+              sessionStorage.setItem("flowstudy_triage_done", "true");
+            } else if (!isSyncComplete) {
+              setChatHistory([{ role: "ai", content: "Welcome to your command center. **Please sync your LMS and Timetable feeds** in the top right so I can begin analyzing your schedule and assignments!" }]);
               setAiStatus("online");
               sessionStorage.setItem("flowstudy_triage_done", "true");
             } else if (data.triage_prompt && !hasTriage && !isSystemPrompt) {
@@ -221,7 +237,7 @@ export default function Dashboard() {
       const token = localStorage.getItem("flowstudy_token");
       if (!token) { setIsAuthChecking(false); router.push("/login"); return; }
       try {
-        const res = await fetch("http://localhost:8000/api/v1/users/me", { method: "GET", headers: { "Authorization": `Bearer ${token}` } });
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, { method: "GET", headers: { "Authorization": `Bearer ${token}` } });
         if (res.ok) {
           const userData = await res.json();
           setUser(userData);
@@ -236,6 +252,46 @@ export default function Dashboard() {
 
     fetchUserProfile();
   }, [router]);
+
+  // --- Dynamic Arena Suggestions ---
+  useEffect(() => {
+    if (!arenaConfig.module || !dashboardData) {
+      setTopicSuggestions([]);
+      return;
+    }
+
+    const mod = arenaConfig.module.toLowerCase();
+    const suggestions = new Set<string>();
+
+    dashboardData.upcoming_deadlines?.forEach(d => {
+      if (d.module.toLowerCase().includes(mod) || mod.includes(d.module.toLowerCase())) {
+        const cleanTitle = d.title.replace(/assignment|quiz|test|exam|homework|submission/ig, '').trim();
+        if (cleanTitle) suggestions.add(cleanTitle);
+      }
+    });
+
+    dashboardData.calendar_events?.forEach(e => {
+      if (e.title.toLowerCase().includes(mod)) {
+        const parts = e.title.split('-');
+        const cleanTitle = (parts.length > 1 ? parts.slice(1).join('-') : e.title).replace(/lecture|seminar|lab|tutorial/ig, '').trim();
+        if (cleanTitle) suggestions.add(cleanTitle);
+      }
+    });
+
+    setTopicSuggestions(Array.from(suggestions));
+  }, [arenaConfig.module, dashboardData]);
+
+  // Handle comma-separated autocomplete
+  const currentSearchTerm = arenaConfig.topics.split(',').pop()?.trim().toLowerCase() || "";
+  const filteredTopics = topicSuggestions.filter(t => t.toLowerCase().includes(currentSearchTerm) && !arenaConfig.topics.toLowerCase().includes(t.toLowerCase()));
+
+  const handleTopicSelect = (topic: string) => {
+    const parts = arenaConfig.topics.split(',');
+    parts.pop();
+    const newTopics = parts.length > 0 && parts[0] !== "" ? `${parts.join(', ').trim()}, ${topic}, ` : `${topic}, `;
+    setArenaConfig(prev => ({ ...prev, topics: newTopics }));
+    setShowTopicSuggestions(false);
+  };
 
   useEffect(() => {
     if (chatContainerRef.current) chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
@@ -262,7 +318,7 @@ export default function Dashboard() {
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     try {
-      const response = await fetch("http://localhost:8000/api/v1/dashboard/chat/", {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/chat/`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ message: chatInput, context: "Live data managed by backend" })
@@ -277,7 +333,7 @@ export default function Dashboard() {
         }
         throw new Error("Chat failed");
       }
-      
+
       setAiStatus("online");
       const data = await response.json() as { reply: string; mutations?: ChatMutation[] };
 
@@ -314,7 +370,7 @@ export default function Dashboard() {
     const token = localStorage.getItem("flowstudy_token");
     if (!token) return;
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/dashboard/assignments/${assignmentId}/complete`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/assignments/${assignmentId}/complete`, {
         method: "PATCH", headers: { "Authorization": `Bearer ${token}` }
       });
       if (response.ok) {
@@ -343,13 +399,13 @@ export default function Dashboard() {
 
   const saveNonSensitiveData = async (token: string) => {
     if (editUniversity.trim() !== currentProfileUniversity) {
-      await fetch("http://localhost:8000/api/v1/users/me/university", {
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/university`, {
         method: "PATCH", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ university_name: editUniversity.trim() })
       });
     }
     if (editCourse.trim() !== (user?.course || "").trim()) {
-      await fetch("http://localhost:8000/api/v1/users/settings", {
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings`, {
         method: "PUT", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ course: editCourse.trim() })
       });
@@ -386,7 +442,7 @@ export default function Dashboard() {
 
     try {
       if (emailOrNameChanged) {
-        const response = await fetch("http://localhost:8000/api/v1/users/me/request-edit", {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/request-edit`, {
           method: "POST", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({ name: editName, email: editEmail })
         });
@@ -408,7 +464,7 @@ export default function Dashboard() {
     setOtpError("");
     try {
       const token = localStorage.getItem("flowstudy_token");
-      const response = await fetch("http://localhost:8000/api/v1/users/me/request-delete", {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/request-delete`, {
         method: "POST", headers: { "Authorization": `Bearer ${token}` }
       });
       if (!response.ok) throw new Error("Failed to request OTP");
@@ -425,7 +481,7 @@ export default function Dashboard() {
 
     try {
       if (otpPurpose === "edit") {
-        const profileResponse = await fetch("http://localhost:8000/api/v1/users/me", {
+        const profileResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, {
           method: "PATCH", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({ name: editName, email: editEmail, code: verificationCode })
         });
@@ -443,7 +499,7 @@ export default function Dashboard() {
         setUser(prev => prev ? { ...prev, course: editCourse.trim() } : prev);
       }
       else if (otpPurpose === "delete") {
-        const response = await fetch("http://localhost:8000/api/v1/users/me", {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, {
           method: "DELETE", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({ code: verificationCode })
         });
@@ -463,7 +519,7 @@ export default function Dashboard() {
     setSaveSuccess(false);
     try {
       const token = localStorage.getItem("flowstudy_token");
-      const response = await fetch("http://localhost:8000/api/v1/users/settings/ics-links", {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings/ics-links`, {
         method: "PATCH", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ canvas_ics_url: canvasUrl !== "" ? canvasUrl : null, timetable_ics_url: timetableUrl !== "" ? timetableUrl : null })
       });
@@ -471,7 +527,7 @@ export default function Dashboard() {
       setSaveSuccess(true);
       addToast("Sync links saved successfully", "success");
       setDashboardData((prev) => ({ ...prev, canvas_linked: canvasUrl !== "" ? true : prev?.canvas_linked, timetable_linked: timetableUrl !== "" ? true : prev?.timetable_linked }));
-      fetch("http://localhost:8000/api/v1/dashboard/", { headers: { "Authorization": `Bearer ${token}` } }).then(res => res.json()).then(data => setDashboardData(data));
+      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/`, { headers: { "Authorization": `Bearer ${token}` } }).then(res => res.json()).then(data => setDashboardData(data));
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
       addToast(err instanceof Error ? err.message : "Failed to save links", "error");
@@ -511,7 +567,7 @@ export default function Dashboard() {
   const upcomingDeadlines = dashboardData?.upcoming_deadlines ?? [];
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500" onScroll={handleScroll}>
+    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-8" onScroll={handleScroll}>
       <div className="theme-effect-bg"></div>
 
       {/* Universal Global Navigation */}
@@ -561,7 +617,7 @@ export default function Dashboard() {
       </header>
 
       {/* Main Grid */}
-      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 h-[calc(100vh-10rem)] min-h-[700px] z-10 px-4 md:px-8">
+      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 h-[calc(100vh-8rem)] min-h-[900px] z-10 px-4 md:px-8">
         {/* LEFT COLUMN: THE GLASS CHAT UI */}
         <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative">
           <div className="absolute top-0 left-0 right-0 h-1 bg-xp-gradient"></div>
@@ -734,19 +790,70 @@ export default function Dashboard() {
               )}
             </div>
           </div>
-          
-          {/* SoundCloud Ambient Embed */}
-          <div className="glass-panel overflow-hidden shrink-0 h-[80px] p-0 relative group">
-            <div className="absolute inset-0 bg-theme-primary/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
-            <iframe 
-              width="100%" 
-              height="80" 
-              scrolling="no" 
-              frameBorder="no" 
-              allow="autoplay" 
-              src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/playlists/874386415&color=%23a855f7&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false"
-              className="grayscale-[0.3] group-hover:grayscale-0 transition-all opacity-80 group-hover:opacity-100"
-            ></iframe>
+
+          {/* Custom Lo-Fi Audio Player */}
+          <div className="glass-panel p-5 shrink-0 flex flex-col justify-between relative overflow-hidden group">
+            <div className="absolute top-0 left-0 w-1 h-full bg-theme-primary opacity-75"></div>
+
+            <div className="flex items-center justify-between mb-4 pl-2">
+              <div>
+                <h3 className="text-sm font-bold text-theme-text flex items-center gap-2">
+                  <svg className="w-4 h-4 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" /></svg>
+                  FlowSound
+                </h3>
+                <p className="text-[10px] text-theme-muted uppercase tracking-wider font-semibold mt-0.5">24/7 Lo-Fi Beats</p>
+              </div>
+
+              {/* Pulsing visualizer when playing */}
+              <div className="flex items-end gap-1 h-4">
+                <span className={`w-1 bg-theme-primary rounded-t-sm transition-all duration-300 ${isAudioPlaying ? 'h-full animate-[bounce_1s_infinite]' : 'h-1'}`}></span>
+                <span className={`w-1 bg-theme-primary rounded-t-sm transition-all duration-300 ${isAudioPlaying ? 'h-2/3 animate-[bounce_1s_infinite_0.2s]' : 'h-1'}`}></span>
+                <span className={`w-1 bg-theme-primary rounded-t-sm transition-all duration-300 ${isAudioPlaying ? 'h-full animate-[bounce_1s_infinite_0.4s]' : 'h-1'}`}></span>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 pl-2">
+              <button type="button" onClick={refreshStream} aria-label="Refresh FlowSound track" title="Resync Live Stream" className="text-theme-muted hover:text-theme-text transition-colors">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 11a8.1 8.1 0 0 0-14.7-4.7L3 8m0 0V3m0 5h5m-4 5a8.1 8.1 0 0 0 14.7 4.7L21 16m0 0v5m0-5h-5" /></svg>
+              </button>
+              <button
+                onClick={toggleAudio}
+                className="w-10 h-10 shrink-0 rounded-full bg-theme-primary text-[var(--btn-text)] flex items-center justify-center shadow-xp-glow hover:opacity-90 active:scale-95 transition-all"
+              >
+                {isAudioPlaying ? (
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" /></svg>
+                ) : (
+                  <svg className="w-5 h-5 ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                )}
+              </button>
+
+              <div className="flex-1 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={toggleAudioMute}
+                  aria-label={isAudioMuted ? "Unmute FlowSound" : "Mute FlowSound"}
+                  title={isAudioMuted ? "Unmute" : "Mute"}
+                  className="text-theme-muted hover:text-theme-text transition-colors shrink-0"
+                >
+                  {isAudioMuted ? (
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5L6 9H3v6h3l5 4V5zm8 5l-4 4m0-4l4 4" /></svg>
+                  ) : (
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.001" 
+                  value={audioVolume}
+                  onChange={handleVolumeChange}
+                  className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer focus:outline-none"
+                  style={{
+                    background: `linear-gradient(to right, var(--primary-color) ${audioVolume * 100}%, rgba(0,0,0,0.4) ${audioVolume * 100}%)`
+                  }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -808,17 +915,17 @@ export default function Dashboard() {
             <div className="space-y-4 mb-8">
               <div>
                 <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("name") ? "text-red-500" : "text-theme-muted"}`}>Full Name</label>
-                <input type="text" value={editName} onChange={(e) => { setEditName(e.target.value); if(emptyFields.includes("name")) setEmptyFields(prev => prev.filter(f => f !== "name")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
+                <input type="text" value={editName} onChange={(e) => { setEditName(e.target.value); if (emptyFields.includes("name")) setEmptyFields(prev => prev.filter(f => f !== "name")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
               </div>
               <div>
                 <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${isEmailErrorState ? "text-red-500" : "text-theme-muted"}`}>Email Address</label>
-                <input type="email" value={editEmail} onChange={(e) => { setEditEmail(e.target.value); if(emptyFields.includes("email")) setEmptyFields(prev => prev.filter(f => f !== "email")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary focus:ring-1 focus:ring-theme-primary"}`} />
+                <input type="email" value={editEmail} onChange={(e) => { setEditEmail(e.target.value); if (emptyFields.includes("email")) setEmptyFields(prev => prev.filter(f => f !== "email")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary focus:ring-1 focus:ring-theme-primary"}`} />
                 {isEmailErrorState && <p className="mt-2 text-xs text-red-500 font-medium">Use an email ending in .ac.uk.</p>}
               </div>
               <div>
                 <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("university") ? "text-red-500" : "text-theme-muted"}`}>University</label>
                 <div className="relative">
-                  <select value={editUniversity} onChange={(e) => { setEditUniversity(e.target.value); if(emptyFields.includes("university")) setEmptyFields(prev => prev.filter(f => f !== "university")); }} className={`w-full appearance-none bg-black/40 border rounded-xl px-4 py-3.5 pr-11 text-sm text-theme-text shadow-inner focus:outline-none transition-all cursor-pointer ${emptyFields.includes("university") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary hover:border-theme-primary/50"}`}>
+                  <select value={editUniversity} onChange={(e) => { setEditUniversity(e.target.value); if (emptyFields.includes("university")) setEmptyFields(prev => prev.filter(f => f !== "university")); }} className={`w-full appearance-none bg-black/40 border rounded-xl px-4 py-3.5 pr-11 text-sm text-theme-text shadow-inner focus:outline-none transition-all cursor-pointer ${emptyFields.includes("university") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary hover:border-theme-primary/50"}`}>
                     <option value="" disabled className="bg-theme-panel text-theme-muted">Select your university</option>
                     {universities.map((uni) => <option key={uni.id || uni.name} value={uni.name} className="bg-theme-panel text-theme-text">{uni.name}</option>)}
                   </select>
@@ -827,7 +934,7 @@ export default function Dashboard() {
               </div>
               <div>
                 <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("course") ? "text-red-500" : "text-theme-muted"}`}>Program / Course</label>
-                <input type="text" value={editCourse} onChange={(e) => { setEditCourse(e.target.value); if(emptyFields.includes("course")) setEmptyFields(prev => prev.filter(f => f !== "course")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("course") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} placeholder="e.g. BSc Computer Science" />
+                <input type="text" value={editCourse} onChange={(e) => { setEditCourse(e.target.value); if (emptyFields.includes("course")) setEmptyFields(prev => prev.filter(f => f !== "course")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("course") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} placeholder="e.g. BSc Computer Science" />
               </div>
             </div>
             <div className="flex justify-end gap-3">
@@ -874,7 +981,7 @@ export default function Dashboard() {
       {/* Arena Setup Modal */}
       {showArenaSetup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4" onClick={() => setShowArenaSetup(false)}>
-          <div className="glass-panel p-8 w-full max-w-md animate-fade-in-up" onClick={e => e.stopPropagation()}>
+          <div className="glass-panel p-8 w-full max-w-md animate-fade-in-up overflow-visible" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold text-theme-text tracking-wide">Configure Challenge</h2>
               <button onClick={() => setShowArenaSetup(false)} className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
@@ -895,10 +1002,42 @@ export default function Dashboard() {
                   </div>
                 )}
               </div>
-              <div>
+
+              <div className="relative">
                 <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
-                <input type="text" placeholder="List key concepts to focus the AI..." className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500" value={arenaConfig.topics} onChange={(e) => setArenaConfig({ ...arenaConfig, topics: e.target.value })} />
+                <input
+                  type="text"
+                  placeholder="List key concepts to focus the AI..."
+                  className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500"
+                  value={arenaConfig.topics}
+                  onChange={(e) => {
+                    setArenaConfig({ ...arenaConfig, topics: e.target.value });
+                    setShowTopicSuggestions(true);
+                  }}
+                  onFocus={() => setShowTopicSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowTopicSuggestions(false), 200)}
+                />
+
+                {/* Topic Auto-Suggestions Dropdown */}
+                {showTopicSuggestions && filteredTopics.length > 0 && (
+                  <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar border border-theme-border rounded-xl p-2 bg-theme-panel backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+                    <div className="px-3 py-1.5 text-[10px] font-bold text-theme-primary uppercase tracking-wider">
+                      Suggested from {arenaConfig.module || "your schedule"}
+                    </div>
+                    {filteredTopics.map(topic => (
+                      <button
+                        type="button"
+                        key={topic}
+                        onClick={() => handleTopicSelect(topic)}
+                        className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
+                      >
+                        {topic}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
+
               <div>
                 <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Difficulty</label>
                 <div className="flex gap-2">

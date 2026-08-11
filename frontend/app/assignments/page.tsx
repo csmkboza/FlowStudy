@@ -173,7 +173,7 @@ export default function AssignmentsKanbanPage() {
               </svg>
             </div>
             <h2 className="text-2xl font-bold text-theme-text mb-3">No Assignments Found</h2>
-            <p className="text-theme-muted text-sm leading-relaxed mb-8">We couldn't find any assignments. Make sure you've added your valid LMS (e.g., Canvas, Blackboard) ICS link in the Dashboard settings.</p>
+            <p className="text-theme-muted text-sm leading-relaxed mb-8">We couldn't find any assignments. Make sure you've added your valid LMS (e.g., Canvas, Blackboard, Moodle) ICS link in the Dashboard settings.</p>
             <Link href="/dashboard?openSettings=1" className="w-full block px-5 py-3 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all active:scale-95">
               Open Settings
             </Link>
@@ -275,15 +275,6 @@ export default function AssignmentsKanbanPage() {
           </h1>
           <p className="text-sm text-theme-muted mt-1 font-medium">Synced live from your connected LMS</p>
         </div>
-        <Link
-          href="/dashboard"
-          className="px-5 py-2.5 glass-panel hover:brightness-110 text-theme-text text-sm font-bold transition-all hover:border-theme-primary/50 active:scale-95 flex items-center justify-center gap-2 !rounded-xl"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          Command Center
-        </Link>
       </header>
 
       {/* Dynamic Content Container */}

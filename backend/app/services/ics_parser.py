@@ -4,6 +4,51 @@ import uuid
 import re
 
 class ICSParserService:
+
+    @staticmethod
+    def _clean_person_name(value: object) -> str | None:
+        name = str(value).replace("\\,", ",").replace("\\;", ";").strip()
+        if name.lower().startswith("mailto:"):
+            return None
+        if not name or name.lower() in {"staff", "university staff", "tba", "tbc"}:
+            return None
+        return name
+
+    @staticmethod
+    def _extract_professor_name(component: object, description: str) -> str:
+        # Staff details are commonly stored as CN parameters on ORGANIZER,
+        # ATTENDEE, or provider-specific X-* properties.
+        properties = component.items() if hasattr(component, "items") else []
+        for _, property_value in properties:
+            values = property_value if isinstance(property_value, list) else [property_value]
+            for value in values:
+                params = getattr(value, "params", {})
+                name = next(
+                    (param_value for param_name, param_value in params.items() if str(param_name).lower() == "cn"),
+                    None,
+                )
+                cleaned_name = ICSParserService._clean_person_name(name) if name else None
+                if cleaned_name:
+                    return cleaned_name
+
+        # Some university feeds put the staff label in DESCRIPTION, with escaped
+        # line breaks or a separator other than a colon.
+        text_values = [description]
+        for property_name, property_value in properties:
+            if str(property_name).upper() in {"DESCRIPTION", "COMMENT", "CONTACT", "RESOURCES", "X-ALT-DESC"}:
+                text_values.append(str(property_value))
+        searchable_text = "\n".join(text_values).replace("\\n", "\n").replace("\\N", "\n")
+        staff_match = re.search(
+            r"(?im)(?:^|[\n;])\s*(?:staff(?:\s+member)?|instructor|teacher|lecturer|professor|tutor)"
+            r"\s*(?::|=|-)\s*(.+?)\s*$",
+            searchable_text,
+        )
+        if staff_match:
+            cleaned_name = ICSParserService._clean_person_name(staff_match.group(1))
+            if cleaned_name:
+                return cleaned_name
+
+        return "University Staff"
     
     @staticmethod
     async def fetch_ics_data(url: str) -> str:
@@ -78,6 +123,8 @@ class ICSParserService:
             event_date = start_dt.date().isoformat() if hasattr(start_dt, 'date') else start_dt.isoformat()[:10]
             clean_title = re.sub(r'^[A-Z0-9-]+\s*-\s*', '', summary)
             
+            professor_name = ICSParserService._extract_professor_name(component, description)
+            
             events.append({
                 "id": str(uuid.uuid4()),
                 "title": clean_title, 
@@ -87,7 +134,7 @@ class ICSParserService:
                 "startTime": start_dt.strftime("%H:%M"),
                 "endTime": end_dt.strftime("%H:%M"),
                 "location": location,
-                "professor": "University Staff"
+                "professor": professor_name
             })
             
         return events

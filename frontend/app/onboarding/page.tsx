@@ -192,7 +192,18 @@ export default function OnboardingPage() {
             </div>
 
             {/* Subject Autocomplete Input */}
-            <div className="w-full sm:w-2/3 relative">
+            <div
+              className="w-full sm:w-2/3 relative"
+              onBlur={(e) => {
+                const nextFocusedElement = e.relatedTarget;
+                if (
+                  !(nextFocusedElement instanceof Node) ||
+                  !e.currentTarget.contains(nextFocusedElement)
+                ) {
+                  setShowCourseSuggestions(false);
+                }
+              }}
+            >
               <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Subject</label>
               <input
                 type="text"
@@ -203,7 +214,6 @@ export default function OnboardingPage() {
                   setShowCourseSuggestions(true);
                 }}
                 onFocus={() => setShowCourseSuggestions(true)}
-                onBlur={() => setTimeout(() => setShowCourseSuggestions(false), 150)}
                 className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner relative z-20"
                 placeholder="Specify your field of study..."
               />
@@ -217,7 +227,10 @@ export default function OnboardingPage() {
                       key={subject}
                       onMouseDown={(e) => e.preventDefault()}
                       onPointerDown={(e) => e.preventDefault()}
-                      onClick={() => handleSubjectSelect(subject)}
+                      onClick={() => {
+                        handleSubjectSelect(subject);
+                        setShowCourseSuggestions(true);
+                      }}
                       className="w-full text-left px-4 py-3 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
                     >
                       {subject}

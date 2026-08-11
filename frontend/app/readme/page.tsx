@@ -10,7 +10,7 @@ const README_CONTENT = `
 
 FlowStudy is a gamified academic command center for UK university students. It brings assignments, timetable events, AI study guidance, and short knowledge challenges into one focused workspace.
 
-The repository contains a Next.js frontend and a FastAPI backend. The app is currently configured for local development: the frontend calls \`http://localhost:8000\` and the backend allows the local Next.js origin at \`http://localhost:3000\`.
+The repository is built on a resilient, decoupled architecture designed for edge deployment. The frontend is hosted on Vercel, securely communicating with a containerized FastAPI backend on Railway, backed by a serverless PostgreSQL database on Neon.
 
 ## What the app does
 
@@ -26,13 +26,13 @@ The repository contains a Next.js frontend and a FastAPI backend. The app is cur
 ## Architecture
 
 \`\`\`text
-Next.js App Router / React / Tailwind CSS
+Vercel (Next.js Edge / React / Tailwind)
                     |
-                    | JSON over HTTP + JWT
+                    | Secure HTTPS API Calls (JWT)
                     v
-FastAPI / Uvicorn / SQLAlchemy
+Railway (FastAPI / Uvicorn)
           |             |             |
-       PostgreSQL     ICS feeds    Google Gemini
+     Neon (PostgreSQL)  ICS feeds    Google Gemini
 \`\`\`
 
 ### Frontend
@@ -105,11 +105,11 @@ Open [http://localhost:3000](http://localhost:3000). The production commands are
 - Passwords are hashed with bcrypt and login returns a JWT bearer token.
 - Registration, password reset, profile changes, and account deletion use six-digit email OTPs where applicable.
 - User-owned records are filtered by the authenticated user on backend queries.
-- Before production, move all secrets to environment variables, use a production-grade secret rotation policy, restrict CORS to deployed origins, serve the API over HTTPS, and replace the hard-coded local API URL with environment-based configuration.
+- In production, secrets are injected via Vercel and Railway environment variables. CORS is strictly restricted to the deployed Vercel origin, and the API is served exclusively over HTTPS.
 
 ## Project status
 
-FlowStudy is an actively developed beta. The \`/about\` page describes the product, while \`/readme\` exposes the same technical overview inside the application. Behavior described here reflects the current local implementation rather than a hosted production deployment.
+FlowStudy is an actively developed beta. The \`/about\` page describes the product vision, while \`/readme\` exposes the same technical overview inside the application.
 `;
 
 export default function ReadmePage() {

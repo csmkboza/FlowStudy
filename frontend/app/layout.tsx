@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { FlowSoundProvider } from "../lib/FlowSoundContext";
 
 export const metadata: Metadata = {
   title: "FlowStudy | Command Center",
@@ -36,7 +37,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-theme-main text-theme-text antialiased selection:bg-theme-primary/30 min-h-screen">
-        {children}
+        <FlowSoundProvider>{children}</FlowSoundProvider>
       </body>
     </html>
   );
