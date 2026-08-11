@@ -10,15 +10,16 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   
+  const [mounted, setMounted] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState("default");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   
-  // Updated hook destructuring
   const { isPlaying, isMuted, volume, togglePlayback, toggleMute, setVolume, refreshStream } = useFlowSound();
 
   useEffect(() => {
+    setMounted(true); // Tells Next.js the client has successfully hydrated
     setIsLoggedIn(!!localStorage.getItem("flowstudy_token"));
     const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
     setCurrentTheme(activeTheme);
@@ -32,7 +33,7 @@ export default function Navbar() {
     sessionStorage.removeItem("flowstudy_triage_done");
     setIsLoggedIn(false);
     setIsNavOpen(false);
-    router.push("/");
+    router.push("/login");
   };
 
   const handleSaveTheme = async () => {
@@ -68,7 +69,8 @@ export default function Navbar() {
     <>
       <nav className="max-w-7xl w-full mx-auto px-6 py-6 flex justify-between items-center relative z-40 shrink-0">
         <div className="flex items-center gap-4">
-          {isLoggedIn && (
+          {/* Prevent Hydration Mismatch on Hamburger Menu */}
+          {mounted && isLoggedIn && (
             <button
               onClick={() => setIsNavOpen(true)}
               className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text shadow-sm active:scale-95 !rounded-xl"
@@ -80,8 +82,8 @@ export default function Navbar() {
             </button>
           )}
           <Link 
-            href={isLoggedIn ? "/dashboard" : "/"} 
-            onClick={(e) => handleSmoothScroll(e, isLoggedIn ? "/dashboard" : "/")}
+            href={mounted && isLoggedIn ? "/dashboard" : "/"} 
+            onClick={(e) => handleSmoothScroll(e, mounted && isLoggedIn ? "/dashboard" : "/")}
             title="Return to Home"
             style={{ fontFamily: "'Caveat', cursive" }} 
             className="text-3xl md:text-4xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight hover:scale-105 transition-transform cursor-pointer"
@@ -90,6 +92,7 @@ export default function Navbar() {
           </Link>
         </div>
         
+        {/* Desktop Audio Player */}
         <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-3 px-4 py-2.5 rounded-full glass-panel min-w-[360px]">
           <button type="button" onClick={refreshStream} aria-label="Refresh FlowSound track" className="text-theme-muted hover:text-theme-text transition-colors" title="Resync Live Stream">
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 11a8.1 8.1 0 0 0-14.7-4.7L3 8m0 0V3m0 5h5m-4 5a8.1 8.1 0 0 0 14.7 4.7L21 16m0 0v5m0-5h-5" /></svg>
@@ -144,34 +147,39 @@ export default function Navbar() {
             </a>
           </div>
 
-          {!isLoggedIn ? (
-            <>
-              <Link 
-                href={pathname === "/about" ? "/" : "/about"} 
-                onClick={(e) => handleSmoothScroll(e, pathname === "/about" ? "/" : "/about")} 
-                className="hidden sm:block px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl"
-              >
-                {pathname === "/about" ? "Home" : "About"}
-              </Link>
-              <Link href="/login" className="px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">Sign In</Link>
-            </>
-          ) : (
-            <>
-              {pathname !== "/dashboard" && (
-                <Link href="/dashboard" onClick={(e) => handleSmoothScroll(e, "/dashboard")} className="hidden sm:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg> Command Center
+          {/* Wait for client to mount before rendering buttons to prevent layout shifting */}
+          {mounted ? (
+            !isLoggedIn ? (
+              <>
+                <Link 
+                  href={pathname === "/about" ? "/" : "/about"} 
+                  onClick={(e) => handleSmoothScroll(e, pathname === "/about" ? "/" : "/about")} 
+                  className="hidden sm:block px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl"
+                >
+                  {pathname === "/about" ? "Home" : "About"}
                 </Link>
-              )}
-              <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl" aria-label="Toggle Theme">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
-              </button>
-            </>
+                <Link href="/login" className="px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">Sign In</Link>
+              </>
+            ) : (
+              <>
+                {pathname !== "/dashboard" && (
+                  <Link href="/dashboard" onClick={(e) => handleSmoothScroll(e, "/dashboard")} className="hidden sm:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg> Command Center
+                  </Link>
+                )}
+                <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl" aria-label="Toggle Theme">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
+                </button>
+              </>
+            )
+          ) : (
+            <div className="w-24 h-10 animate-pulse bg-theme-text/5 rounded-xl"></div>
           )}
         </div>
       </nav>
 
       {/* Slide-Out Navigation Drawer */}
-      {isNavOpen && (
+      {mounted && isNavOpen && (
         <div className="fixed inset-0 z-[70] flex justify-start bg-black/60 backdrop-blur-sm transition-opacity" onClick={() => setIsNavOpen(false)}>
           <div className="w-72 h-full glass-panel !rounded-none !border-y-0 !border-l-0 p-6 relative flex flex-col animate-[slideIn_0.2s_ease-out]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-10">
