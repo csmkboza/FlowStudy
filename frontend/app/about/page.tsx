@@ -3,12 +3,6 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import Navbar from "../../components/Navbar";
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'About',
-  description: 'Learn about FlowStudy, the gamified academic command center designed to help university students master their modules and unify their workflow.',
-};
 
 export default function AboutPage() {
   const [isClient, setIsClient] = useState(false);

@@ -4,12 +4,6 @@ import { useEffect, useRef } from "react";
 import Navbar from "../../components/Navbar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'Documentation',
-  description: 'Read the documentation and technical details behind the FlowStudy gamified engine.',
-};
 
 const README_CONTENT = `
 # FlowStudy

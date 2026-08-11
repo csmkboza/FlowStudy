@@ -3,12 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'Reset Password',
-  description: 'Reset your FlowStudy account password to regain access to your gamified academic dashboard.',
-};
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
