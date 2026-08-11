@@ -570,7 +570,7 @@ function DashboardContent() {
   const upcomingDeadlines = dashboardData?.upcoming_deadlines ?? [];
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-8" onScroll={handleScroll}>
+    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-12 lg:pb-0" onScroll={handleScroll}>
       <div className="theme-effect-bg"></div>
 
       {/* Universal Global Navigation */}
@@ -620,9 +620,9 @@ function DashboardContent() {
       </header>
 
       {/* Main Grid */}
-      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 h-[calc(100vh-8rem)] min-h-[900px] z-10 px-4 md:px-8">
+      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 lg:h-[calc(100vh-8rem)] lg:min-h-[850px] z-10 px-4 md:px-8">
         {/* LEFT COLUMN: THE GLASS CHAT UI */}
-        <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative">
+        <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative h-[70vh] min-h-[500px] lg:h-auto lg:min-h-0">
           <div className="absolute top-0 left-0 right-0 h-1 bg-xp-gradient"></div>
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md z-10 flex justify-between items-center shrink-0">
             <h2 className="text-xl font-bold text-theme-text">FlowStudy Assistant</h2>
@@ -719,7 +719,7 @@ function DashboardContent() {
         </div>
 
         {/* RIGHT COLUMN: STATS, CLASSES, DEADLINES */}
-        <div className="flex flex-col gap-6 h-full">
+        <div className="flex flex-col gap-6 lg:h-full">
           <div className="glass-panel p-5 flex justify-around items-center text-center shrink-0">
             <div>
               <h3 className="text-3xl font-extrabold text-theme-primary">{dashboardData?.active_assignments || 0}</h3>
@@ -732,7 +732,7 @@ function DashboardContent() {
             </div>
           </div>
 
-          <div className="glass-panel p-5 flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="glass-panel p-5 flex flex-col h-[350px] lg:h-auto lg:flex-1 min-h-0 overflow-hidden">
             <h3 className="text-sm font-bold text-theme-text mb-4 flex items-center justify-between shrink-0">
               Upcoming Classes
               <span className="bg-theme-primary/20 text-theme-primary border border-theme-primary/30 text-[10px] px-2 py-0.5 rounded-full font-medium">Uni Timetable</span>
@@ -766,7 +766,7 @@ function DashboardContent() {
             </div>
           </div>
 
-          <div className="glass-panel p-5 flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="glass-panel p-5 flex flex-col h-[350px] lg:h-auto lg:flex-1 min-h-0 overflow-hidden">
             <h3 className="text-sm font-bold text-theme-text mb-4 flex items-center justify-between shrink-0">
               Upcoming Deadlines
               <span className="bg-theme-accent/20 text-theme-accent border border-theme-accent/30 text-[10px] px-2 py-0.5 rounded-full font-medium">LMS Sync</span>
