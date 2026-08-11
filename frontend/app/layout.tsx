@@ -3,34 +3,12 @@ import type { Viewport } from 'next';
 import Script from "next/script";
 import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
-import { Caveat, Montserrat, Quicksand, Fira_Code } from 'next/font/google';
+import { Caveat } from 'next/font/google';
 
-// Configure the Next.js optimized fonts
 const caveat = Caveat({ 
   subsets: ['latin'], 
   weight: '700', 
   variable: '--font-caveat', 
-  display: 'swap' 
-});
-
-const montserrat = Montserrat({ 
-  subsets: ['latin'], 
-  weight: ['500', '700'], 
-  variable: '--font-montserrat', 
-  display: 'swap' 
-});
-
-const quicksand = Quicksand({ 
-  subsets: ['latin'], 
-  weight: ['500', '700'], 
-  variable: '--font-quicksand', 
-  display: 'swap' 
-});
-
-const firaCode = Fira_Code({ 
-  subsets: ['latin'], 
-  weight: ['500', '700'], 
-  variable: '--font-fira-code', 
   display: 'swap' 
 });
 
@@ -82,7 +60,7 @@ export default function RootLayout({
   return (
     <html 
       lang="en" 
-      className={`${caveat.variable} ${montserrat.variable} ${quicksand.variable} ${firaCode.variable}`} 
+      className={`${caveat.variable}`} 
       suppressHydrationWarning
     >
       <head>
