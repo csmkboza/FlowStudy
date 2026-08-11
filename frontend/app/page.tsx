@@ -209,7 +209,7 @@ export default function HomePage() {
               <div className="w-14 h-14 bg-theme-primary/20 border border-theme-primary/30 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-all duration-300 shadow-inner group-hover:bg-theme-primary/40">
                 <svg className="w-7 h-7 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">{feature.icon}</svg>
               </div>
-              <h3 className="text-xl font-bold text-theme-text mb-3 group-hover:text-theme-primary transition-colors">{feature.title}</h3>
+              <h2 className="text-xl font-bold text-theme-text mb-3 group-hover:text-theme-primary transition-colors">{feature.title}</h2>
               <p className="text-theme-muted text-sm leading-relaxed font-medium transition-colors">{feature.desc}</p>
             </div>
           ))}
