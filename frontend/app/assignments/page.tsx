@@ -52,7 +52,7 @@ export default function AssignmentsKanbanPage() {
           return;
         }
 
-        const response = await fetch("http://localhost:8000/api/v1/dashboard/assignments/live", {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/assignments/live`, {
           headers: { "Authorization": `Bearer ${token}` }
         });
 
@@ -111,7 +111,7 @@ export default function AssignmentsKanbanPage() {
 
     try {
       const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      await fetch(`http://localhost:8000/api/v1/dashboard/assignments/${targetTaskId}/status`, {
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/assignments/${targetTaskId}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

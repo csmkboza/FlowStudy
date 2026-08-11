@@ -76,7 +76,7 @@ export default function MasterTimetablePage() {
           return;
         }
 
-        const response = await fetch("http://localhost:8000/api/v1/dashboard/timetable/live", {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/timetable/live`, {
           headers: { "Authorization": `Bearer ${token}` }
         });
 
@@ -182,7 +182,7 @@ export default function MasterTimetablePage() {
 
     try {
       const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      const response = await fetch("http://localhost:8000/api/v1/users/settings/ics-links", {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings/ics-links`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
