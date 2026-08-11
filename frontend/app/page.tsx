@@ -124,45 +124,53 @@ export default function HomePage() {
       <main className="max-w-7xl mx-auto px-6 pt-12 md:pt-24 pb-32 text-center relative z-20">
         <div className="relative animate-fade-in-up">
           <div className="w-32 h-32 md:w-48 md:h-48 bg-xp-gradient rounded-theme shadow-xp-glow mx-auto mb-8 overflow-hidden p-[3px]">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
-              <defs>
-                <style>
-                  {`
-                    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap');
-                    .glass-bg {
-                      fill: var(--bg-main);
-                      stroke: var(--border-color);
-                      stroke-width: 2;
-                    }
-                    .chalk-text {
-                      font-family: 'Caveat', cursive;
-                      font-size: 64px;
-                      font-weight: 700;
-                      fill: var(--primary-color);
-                      letter-spacing: -2px;
-                    }
-                    .glow {
-                      filter: drop-shadow(0px 0px 8px var(--primary-color));
-                    }
-                  `}
-                </style>
-                <linearGradient id="fadeEdge" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="60%" stopColor="white" />
-                  <stop offset="100%" stopColor="transparent" />
-                </linearGradient>
-                <mask id="edgeMask">
-                  <rect x="0" y="0" width="100" height="100" fill="url(#fadeEdge)" />
-                </mask>
-              </defs>
+<svg 
+  xmlns="http://www.w3.org/2000/svg" 
+  viewBox="0 0 100 100" 
+  width="100%" 
+  height="100%"
+  className="forced-color-adjust-none"
+  style={{ forcedColorAdjust: 'none' }}
+>
+  <defs>
+    <style>
+      {`
+        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap');
+        .glass-bg {
+          fill: var(--bg-main);
+          stroke: var(--border-color);
+          stroke-width: 2;
+        }
+        .chalk-text {
+          font-family: 'Caveat', cursive;
+          font-size: 64px;
+          font-weight: 700;
+          fill: var(--primary-color);
+          letter-spacing: -2px;
+        }
+        .glow {
+          filter: drop-shadow(0px 0px 8px var(--primary-color));
+        }
+      `}
+    </style>
+    <linearGradient id="fadeEdge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="60%" stopColor="white" />
+      <stop offset="100%" stopColor="transparent" />
+    </linearGradient>
+    <mask id="edgeMask">
+      <rect x="0" y="0" width="100" height="100" fill="url(#fadeEdge)" />
+    </mask>
+  </defs>
 
-              <rect x="5" y="5" width="90" height="90" className="glass-bg rounded-[calc(var(--ui-radius)*0.85)]" style={{ transition: 'all 0.5s ease', rx: 'calc(var(--ui-radius) * 0.85)', ry: 'calc(var(--ui-radius) * 0.85)' }} />
-              
-              <g mask="url(#edgeMask)">
-                <text x="4" y="85" className="chalk-text glow" style={{ transition: 'fill 0.5s ease, filter 0.5s ease' }}>
-                  flow
-                </text>
-              </g>
-            </svg>
+  <rect x="5" y="5" width="90" height="90" className="glass-bg rounded-[calc(var(--ui-radius)*0.85)]" style={{ transition: 'all 0.5s ease', rx: 'calc(var(--ui-radius) * 0.85)', ry: 'calc(var(--ui-radius) * 0.85)' }} />
+  
+  <g mask="url(#edgeMask)">
+    <text x="4" y="85" className="chalk-text glow" style={{ transition: 'fill 0.5s ease, filter 0.5s ease' }}>
+      flow
+    </text>
+  </g>
+</svg>
+
           </div>
           
           <div className="inline-flex items-center gap-3 px-4 py-2 !rounded-full glass-panel mb-8 hover:border-theme-primary/50 transition-all hover:scale-105 duration-300 hover:brightness-110 cursor-default">
