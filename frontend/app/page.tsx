@@ -1,12 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, Suspense } from "react";
 import dynamic from "next/dynamic";
 import { LANDING_FEATURES } from "../lib/constants";
 import Navbar from "../components/Navbar";
 
 const ThemeModal = dynamic(() => import('../components/ThemeModal'), { ssr: false });
+
+export const experimental_ppr = true;
+
+// Extracted dynamic/interactive feature grid wrapped for suspense streaming demonstration
+function FeatureGrid() {
+  return (
+    <section className="mt-24 md:mt-40 grid grid-cols-1 md:grid-cols-3 gap-6 text-left relative z-20">
+      {LANDING_FEATURES.map((feature, i) => (
+        <div
+          key={feature.title}
+          className={`reveal-on-scroll opacity-0 translate-y-12 transition-all duration-700 ease-out glass-panel p-8 hover:-translate-y-2 group active:scale-[0.98] hover:shadow-xp-glow hover:border-theme-primary/50`}
+          style={{ transitionDelay: `${(i + 1) * 100}ms` }}
+        >
+          <div className="w-14 h-14 bg-theme-primary/20 border border-theme-primary/30 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-all duration-300 shadow-inner group-hover:bg-theme-primary/40">
+            <svg className="w-7 h-7 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">{feature.icon}</svg>
+          </div>
+          <h2 className="text-xl font-bold text-theme-text mb-3 group-hover:text-theme-primary transition-colors">{feature.title}</h2>
+          <p className="text-theme-muted text-sm leading-relaxed font-medium transition-colors">{feature.desc}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 export default function HomePage() {
   const [isClient, setIsClient] = useState(false);
@@ -16,18 +39,14 @@ export default function HomePage() {
   const currentPos = useRef({ x: 0, y: 0 });
   const rafRef = useRef<number | null>(null);
 
-  // Theme states for Landing Page Demo
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState("default");
 
   useEffect(() => {
     setIsClient(true);
-
-    // Check if user is already authenticated
     const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
     setIsLoggedIn(!!token);
 
-    // Ensure the theme initializes correctly on mount
     const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
     setCurrentTheme(activeTheme);
     document.documentElement.setAttribute('data-theme', activeTheme);
@@ -90,7 +109,6 @@ export default function HomePage() {
     };
   }, []);
 
-  // Save demo theme to local storage
   const handleSaveTheme = () => {
     localStorage.setItem('flowstudy_theme', currentTheme);
     document.documentElement.setAttribute('data-theme', currentTheme);
@@ -99,8 +117,6 @@ export default function HomePage() {
 
   return (
     <div className="h-screen overflow-y-auto overflow-x-hidden custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
-
-      {/* Dynamic Cursor Glow */}
       {isClient && (
         <div
           ref={blobRef}
@@ -119,55 +135,17 @@ export default function HomePage() {
         />
       )}
 
-      {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
-
-      {/* Decorative Glow */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-theme-primary/10 rounded-full blur-[120px] pointer-events-none z-0 transition-colors duration-500"></div>
 
-      {/* Universal Global Navigation */}
       <Navbar />
 
-      {/* Hero Section */}
       <main className="max-w-7xl mx-auto px-6 pt-12 md:pt-24 pb-32 text-center relative z-20">
         <div className="relative animate-fade-in-up">
           <div className="w-32 h-32 md:w-48 md:h-48 bg-xp-gradient rounded-theme shadow-xp-glow mx-auto mb-8 overflow-hidden p-[3px]">
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
-              viewBox="0 0 100 100" 
-              width="100%" 
-              height="100%"
-            >
-              <rect 
-                x="5" 
-                y="5" 
-                width="90" 
-                height="90" 
-                style={{ 
-                  fill: 'var(--bg-main)',
-                  stroke: 'var(--border-color)',
-                  strokeWidth: 2,
-                  transition: 'all 0.5s ease', 
-                  rx: 'calc(var(--ui-radius) * 0.85)', 
-                  ry: 'calc(var(--ui-radius) * 0.85)' 
-                }} 
-              />
-
-              <text 
-                x="4" 
-                y="85" 
-                style={{ 
-                  fontFamily: 'var(--font-caveat), cursive',
-                  fontSize: '64px',
-                  fontWeight: 700,
-                  fill: 'var(--primary-color)',
-                  letterSpacing: '-2px',
-                  filter: 'drop-shadow(0px 0px 8px var(--primary-color))',
-                  WebkitMaskImage: 'linear-gradient(to right, black 60%, transparent 100%)',
-                  maskImage: 'linear-gradient(to right, black 60%, transparent 100%)',
-                  transition: 'fill 0.5s ease, filter 0.5s ease' 
-                }}
-              >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
+              <rect x="5" y="5" width="90" height="90" style={{ fill: 'var(--bg-main)', stroke: 'var(--border-color)', strokeWidth: 2, transition: 'all 0.5s ease', rx: 'calc(var(--ui-radius) * 0.85)', ry: 'calc(var(--ui-radius) * 0.85)' }} />
+              <text x="4" y="85" style={{ fontFamily: 'var(--font-caveat), cursive', fontSize: '64px', fontWeight: 700, fill: 'var(--primary-color)', letterSpacing: '-2px', filter: 'drop-shadow(0px 0px 8px var(--primary-color))', WebkitMaskImage: 'linear-gradient(to right, black 60%, transparent 100%)', maskImage: 'linear-gradient(to right, black 60%, transparent 100%)', transition: 'fill 0.5s ease, filter 0.5s ease' }}>
                 flow
               </text>
             </svg>
@@ -192,7 +170,6 @@ export default function HomePage() {
             Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.
           </p>
 
-          {/* Dynamically swap button text and destination based on Auth State */}
           <Link
             href={isLoggedIn ? "/dashboard" : "/register"}
             className="inline-block mt-2 w-full max-w-[200px] px-6 py-3.5 text-sm font-bold bg-theme-primary text-[var(--btn-text)] rounded-xl shadow-xp-glow active:scale-95 transition-all"
@@ -201,24 +178,11 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {/* Feature Grid */}
-        <section className="mt-24 md:mt-40 grid grid-cols-1 md:grid-cols-3 gap-6 text-left relative z-20">
-          {LANDING_FEATURES.map((feature, i) => (
-            <div
-              key={feature.title}
-              className={`reveal-on-scroll opacity-0 translate-y-12 transition-all duration-700 ease-out glass-panel p-8 hover:-translate-y-2 group active:scale-[0.98] hover:shadow-xp-glow hover:border-theme-primary/50`}
-              style={{ transitionDelay: `${(i + 1) * 100}ms` }}
-            >
-              <div className="w-14 h-14 bg-theme-primary/20 border border-theme-primary/30 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-all duration-300 shadow-inner group-hover:bg-theme-primary/40">
-                <svg className="w-7 h-7 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">{feature.icon}</svg>
-              </div>
-              <h2 className="text-xl font-bold text-theme-text mb-3 group-hover:text-theme-primary transition-colors">{feature.title}</h2>
-              <p className="text-theme-muted text-sm leading-relaxed font-medium transition-colors">{feature.desc}</p>
-            </div>
-          ))}
-        </section>
+        {/* Suspense boundary for PPR streaming content */}
+        <Suspense fallback={<div className="mt-24 md:mt-40 h-64 animate-pulse rounded-2xl glass-panel" />}>
+          <FeatureGrid />
+        </Suspense>
 
-        {/* Minimal Footer */}
         <footer className="mt-12 transition-all duration-500 ease-in-out">
           <div className="mt-auto pt-6 border-t border-theme-border">
             <div className="text-[10px] text-theme-muted uppercase tracking-widest text-center font-bold">
@@ -228,7 +192,6 @@ export default function HomePage() {
         </footer>
       </main>
 
-      {/* Floating Theme Toggle (Bottom Left) */}
       <button 
         onClick={() => setIsThemeModalOpen(true)}
         className="fixed bottom-6 left-6 z-[60] p-3 md:p-4 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary !rounded-full shadow-2xl active:scale-95 group flex items-center gap-3 animate-fade-in-up"
@@ -240,7 +203,6 @@ export default function HomePage() {
         <span className="text-xs font-bold uppercase tracking-wider hidden md:block pr-1">Theme</span>
       </button>
 
-      {/* Dynamically Imported Theme Modal */}
       {isThemeModalOpen && (
         <ThemeModal 
           currentTheme={currentTheme}
