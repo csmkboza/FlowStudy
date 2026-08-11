@@ -201,14 +201,16 @@ function DashboardContent() {
           if (historyResponse.ok) {
             const historyData = await historyResponse.json();
             const isSystemPrompt = data.triage_prompt && (data.triage_prompt.includes("RECENT CONVERSATION HISTORY") || data.triage_prompt.includes("DashboardData"));
-            const isSyncComplete = data.canvas_linked && data.timetable_linked;
+            
+            // Hard gate for synced status
+            const syncComplete = data.canvas_linked === true && data.timetable_linked === true;
 
-            if (historyData.length > 0) {
-              setChatHistory(historyData);
+            if (!syncComplete) {
+              setChatHistory([{ role: "ai", content: "Welcome to your command center. **Please sync your LMS and Timetable feeds** in the top right so I can begin analyzing your schedule and assignments!" }]);
               setAiStatus("online");
               sessionStorage.setItem("flowstudy_triage_done", "true");
-            } else if (!isSyncComplete) {
-              setChatHistory([{ role: "ai", content: "Welcome to your command center. **Please sync your LMS and Timetable feeds** in the top right so I can begin analyzing your schedule and assignments!" }]);
+            } else if (historyData.length > 0) {
+              setChatHistory(historyData);
               setAiStatus("online");
               sessionStorage.setItem("flowstudy_triage_done", "true");
             } else if (data.triage_prompt && !hasTriage && !isSystemPrompt) {
@@ -282,7 +284,6 @@ function DashboardContent() {
     setTopicSuggestions(Array.from(suggestions));
   }, [arenaConfig.module, dashboardData]);
 
-  // Handle comma-separated autocomplete
   const currentSearchTerm = arenaConfig.topics.split(',').pop()?.trim().toLowerCase() || "";
   const filteredTopics = topicSuggestions.filter(t => t.toLowerCase().includes(currentSearchTerm) && !arenaConfig.topics.toLowerCase().includes(t.toLowerCase()));
 
@@ -545,6 +546,7 @@ function DashboardContent() {
   const currentProfileUniversity = (dashboardData?.university_name || "").trim();
   const hasProfileChanges = editName.trim() !== currentProfileName || editEmail.trim() !== currentProfileEmail || editUniversity.trim() !== currentProfileUniversity || editCourse.trim() !== (user?.course || "").trim();
   const isEmailErrorState = emptyFields.includes("email") || (editEmail.trim().length > 0 && !isUniversityEmail(editEmail));
+  const isSynced = dashboardData?.canvas_linked && dashboardData?.timetable_linked;
 
   if (isAuthChecking || !user || loading) {
     return (
@@ -695,8 +697,21 @@ function DashboardContent() {
 
           <div className="p-4 bg-black/20 backdrop-blur-lg border-t border-theme-border shrink-0">
             <div className="relative flex items-center max-w-4xl mx-auto">
-              <textarea ref={textareaRef} rows={1} value={chatInput} disabled={isChatLoading || aiStatus === "overloaded"} onChange={handleInput} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} placeholder={aiStatus === "overloaded" ? "AI is cooling down. Please wait..." : "Ask about your assignments, schedule, or study plans..."} className="w-full bg-black/40 border border-theme-border rounded-2xl pl-5 pr-14 py-4 text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner resize-none max-h-32 overflow-y-auto custom-scrollbar disabled:opacity-50" />
-              <button onClick={handleSendMessage} disabled={isChatLoading || !chatInput.trim() || aiStatus === "overloaded"} className="absolute right-3 top-1/2 -translate-y-1/2 bg-theme-primary text-[var(--btn-text)] p-2.5 rounded-xl shadow-xp-glow transition-all hover:opacity-90 disabled:opacity-50 disabled:grayscale active:scale-95">
+              <textarea 
+                ref={textareaRef} 
+                rows={1} 
+                value={chatInput} 
+                disabled={isChatLoading || aiStatus === "overloaded" || !isSynced} 
+                onChange={handleInput} 
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} 
+                placeholder={!isSynced ? "Please sync your feeds to activate the AI..." : aiStatus === "overloaded" ? "AI is cooling down. Please wait..." : "Ask about your assignments, schedule, or study plans..."} 
+                className="w-full bg-black/40 border border-theme-border rounded-2xl pl-5 pr-14 py-4 text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner resize-none max-h-32 overflow-y-auto custom-scrollbar disabled:opacity-50" 
+              />
+              <button 
+                onClick={handleSendMessage} 
+                disabled={isChatLoading || !chatInput.trim() || aiStatus === "overloaded" || !isSynced} 
+                className="absolute right-3 top-1/2 -translate-y-1/2 bg-theme-primary text-[var(--btn-text)] p-2.5 rounded-xl shadow-xp-glow transition-all hover:opacity-90 disabled:opacity-50 disabled:grayscale active:scale-95"
+              >
                 <svg className="w-5 h-5 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
               </button>
             </div>
