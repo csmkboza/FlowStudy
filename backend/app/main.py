@@ -1,7 +1,7 @@
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from app.schemas import assignment as asg
 from app.api.v1.api import api_router as ar
-from app.models import assignment, user
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -30,4 +30,4 @@ app.include_router(ar, prefix="/api/v1")
 
 @app.get("/")
 def read_root():
-    return {"message": "Welcome to FlowStudy."}
+    return RedirectResponse(url="https://flowstudy.co.uk")
