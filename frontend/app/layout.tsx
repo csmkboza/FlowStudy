@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
@@ -21,6 +21,15 @@ export const metadata: Metadata = {
     description: 'Gamified academic command center for UK university students.',
   },
 };
+
+export const viewport: Viewport = {
+  colorScheme: 'only dark',
+  themeColor: '#0f172a', // Locks the mobile browser's top address bar to match your theme
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1, // Prevents accidental zooming on mobile which breaks the layout
+};
+
 
 export default function RootLayout({
   children,
