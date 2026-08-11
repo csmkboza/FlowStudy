@@ -577,44 +577,46 @@ function DashboardContent() {
       <Navbar />
 
       {/* GLOBAL DASHBOARD SECONDARY HEADER */}
-      <header className={`max-w-7xl w-full mx-auto px-6 pb-6 pt-2 flex justify-between items-center gap-6 sticky top-0 z-30 mb-4 transition-all duration-500 ease-out ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[120%] opacity-0 pointer-events-none"}`}>
-        <div className="flex items-center gap-4 shrink-0">
-          <div>
-            <h1 className="text-2xl font-extrabold text-theme-text tracking-tight">Welcome back, {firstName}</h1>
-            <p className="text-xs text-theme-primary font-medium tracking-wide uppercase">Command Center</p>
+      <header className={`w-full sticky top-0 z-40 mb-4 transition-all duration-500 ease-out bg-theme-main/90 backdrop-blur-xl border-b border-theme-border shadow-sm ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[120%] opacity-0 pointer-events-none"}`}>
+        <div className="max-w-7xl mx-auto w-full px-6 py-4 flex justify-between items-center gap-6">
+          <div className="flex items-center gap-4 shrink-0">
+            <div>
+              <h1 className="text-2xl font-extrabold text-theme-text tracking-tight">Welcome back, {firstName}</h1>
+              <p className="text-xs text-theme-primary font-medium tracking-wide uppercase">Command Center</p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-4">
-          <button onClick={() => setIsSettingsOpen(true)} className={`hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ${dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}>
-            <span className="relative flex h-2 w-2">
-              {!(dashboardData?.canvas_linked && dashboardData?.timetable_linked) && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>}
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'bg-green-500' : 'bg-amber-500'}`}></span>
-            </span>
-            {dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'Feeds Synced' : 'Sync Required'}
-          </button>
-          <button onClick={() => setShowArenaSetup(true)} className="px-4 py-2 bg-theme-primary text-[var(--btn-text)] text-sm font-bold rounded-theme shadow-xp-glow hover:opacity-90 active:scale-95 transition-all">
-            Enter Arena
-          </button>
-        </div>
+          <div className="flex items-center gap-4">
+            <button onClick={() => setIsSettingsOpen(true)} className={`hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ${dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}>
+              <span className="relative flex h-2 w-2">
+                {!(dashboardData?.canvas_linked && dashboardData?.timetable_linked) && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>}
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'bg-green-500' : 'bg-amber-500'}`}></span>
+              </span>
+              {dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'Feeds Synced' : 'Sync Required'}
+            </button>
+            <button onClick={() => setShowArenaSetup(true)} className="px-4 py-2 bg-theme-primary text-[var(--btn-text)] text-sm font-bold rounded-theme shadow-xp-glow hover:opacity-90 active:scale-95 transition-all">
+              Enter Arena
+            </button>
+          </div>
 
-        <div className="flex-1 max-w-md flex flex-col justify-center hidden sm:flex">
-          <div className="flex justify-between items-end mb-1">
-            <div className="flex items-center gap-2">
-              <div className="flex items-center justify-center w-6 h-6 rounded-theme bg-theme-primary/20 border border-theme-primary/50">
-                <span className="text-xs font-bold text-theme-primary">{userLevel}</span>
+          <div className="flex-1 max-w-md flex flex-col justify-center hidden sm:flex">
+            <div className="flex justify-between items-end mb-1">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center justify-center w-6 h-6 rounded-theme bg-theme-primary/20 border border-theme-primary/50">
+                  <span className="text-xs font-bold text-theme-primary">{userLevel}</span>
+                </div>
+                <button onClick={() => setShowRankModal(true)} className="text-xs font-bold text-theme-muted hover:text-theme-text hover:underline decoration-theme-primary underline-offset-4 transition-all">
+                  {rankTitle}
+                </button>
               </div>
-              <button onClick={() => setShowRankModal(true)} className="text-xs font-bold text-theme-muted hover:text-theme-text hover:underline decoration-theme-primary underline-offset-4 transition-all">
-                {rankTitle}
-              </button>
+              <div className="text-right">
+                <span className="text-xs font-bold text-theme-primary">{userXp}</span>
+                <span className="text-[10px] text-theme-muted font-medium ml-1">/ {userLevel * 100} XP</span>
+              </div>
             </div>
-            <div className="text-right">
-              <span className="text-xs font-bold text-theme-primary">{userXp}</span>
-              <span className="text-[10px] text-theme-muted font-medium ml-1">/ {userLevel * 100} XP</span>
+            <div className="h-3 w-full bg-black/40 shadow-inner rounded-full border border-theme-border">
+              <div className="h-full transition-all duration-1000 ease-out bg-xp-gradient shadow-xp-glow rounded-full" style={{ width: `${Math.min(100, (userXp / (userLevel * 100)) * 100)}%` }}></div>
             </div>
-          </div>
-          <div className="h-3 w-full bg-black/40 shadow-inner rounded-full border border-theme-border">
-            <div className="h-full transition-all duration-1000 ease-out bg-xp-gradient shadow-xp-glow rounded-full" style={{ width: `${Math.min(100, (userXp / (userLevel * 100)) * 100)}%` }}></div>
           </div>
         </div>
       </header>
