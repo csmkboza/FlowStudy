@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Sign Up',
+  description: 'Create your free FlowStudy account. Gamify your academic workflow, sync your university timetable, and start earning XP today.',
+};
 
 type Toast = {
   id: number;
