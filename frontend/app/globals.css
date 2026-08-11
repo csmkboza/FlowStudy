@@ -3,7 +3,7 @@
 @plugin "@tailwindcss/typography";
 
 :root {
-  color-scheme: only dark;
+  color-scheme: dark;
 } 
 
 @layer utilities {
