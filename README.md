@@ -1,18 +1,18 @@
 # FlowStudy
 
-FlowStudy is a gamified academic command center for UK university students. It brings assignments, timetable events, AI study guidance, and short knowledge challenges into one workspace.
+FlowStudy is a gamified academic command center for UK university students. It brings assignments, timetable events, AI study guidance, and short knowledge challenges into one focused workspace.
 
 The repository contains a Next.js frontend and a FastAPI backend. The app is currently configured for local development: the frontend calls `http://localhost:8000` and the backend allows the local Next.js origin at `http://localhost:3000`.
 
 ## What the app does
 
 - **Dashboard:** Loads live assignments and timetable events, shows active and completed workload, and presents a daily AI briefing.
-- **AI assistant:** Uses the user's profile, assignments, and timetable as context. It can return guidance and request Kanban status changes through a structured tool call.
+- **AI Assistant:** Uses the user's profile, assignments, and timetable as context. It can return guidance and request Kanban status changes through a structured tool call.
 - **Assignments Kanban:** Displays LMS assignments in To Do, In Progress, and Completed columns. Cards can be dragged between columns.
-- **Master timetable:** Parses an ICS feed into a weekday calendar with lecture, lab, and seminar styling, week navigation, and a current-time indicator.
-- **Challenge Arena:** Generates five multiple-choice questions for a selected module, topic, difficulty, course, and user level. Correct answers award XP.
-- **Onboarding and settings:** Stores the university, degree/course, Canvas ICS URL, timetable ICS URL, and theme.
-- **Account flows:** Supports university-email registration with OTP verification, password login, password reset, profile edits, and OTP-protected account deletion.
+- **Master Timetable:** Parses an ICS feed into a weekday calendar with lecture, lab, and seminar styling, week navigation, and a current-time indicator.
+- **Challenge Arena:** Generates five multiple-choice questions for a selected module, topic, difficulty, course, and user level. Correct answers award XP. Rank titles progress through **Novice**, **Scholar**, **Architect**, **Grandmaster**, and **Void Walker**.
+- **Onboarding and Settings:** Stores the university, degree/course, Canvas ICS URL, timetable ICS URL, and theme.
+- **Account Flows:** Supports university-email registration with OTP verification, password login, password reset, profile edits, and OTP-protected account deletion.
 - **Appearance:** Includes four persisted themes: Glassmorphism, Arctic Frost, Midnight Blossom, and Cyber Terminal.
 
 ## Architecture

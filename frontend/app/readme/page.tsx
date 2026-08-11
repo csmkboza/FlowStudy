@@ -6,55 +6,26 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 const README_CONTENT = `
-# FlowStudy Command Center
+# FlowStudy
 
-FlowStudy is a gamified academic command center for UK university students. It combines deadlines, timetable events, AI guidance, and knowledge challenges in one focused workspace.
+FlowStudy is a gamified academic command center for UK university students. It brings assignments, timetable events, AI study guidance, and short knowledge challenges into one focused workspace.
 
-> This guide describes the current local implementation. It is intentionally practical: use it to understand the product, follow the data flow, and run the project.
+The repository contains a Next.js frontend and a FastAPI backend. The app is currently configured for local development: the frontend calls \`http://localhost:8000\` and the backend allows the local Next.js origin at \`http://localhost:3000\`.
 
----
+## What the app does
 
-## Product surface
+- **Dashboard:** Loads live assignments and timetable events, shows active and completed workload, and presents a daily AI briefing.
+- **AI Assistant:** Uses the user's profile, assignments, and timetable as context. It can return guidance and request Kanban status changes through a structured tool call.
+- **Assignments Kanban:** Displays LMS assignments in To Do, In Progress, and Completed columns. Cards can be dragged between columns.
+- **Master Timetable:** Parses an ICS feed into a weekday calendar with lecture, lab, and seminar styling, week navigation, and a current-time indicator.
+- **Challenge Arena:** Generates five multiple-choice questions for a selected module, topic, difficulty, course, and user level. Correct answers award XP. Rank titles progress through **Novice**, **Scholar**, **Architect**, **Grandmaster**, and **Void Walker**.
+- **Onboarding and Settings:** Stores the university, degree/course, Canvas ICS URL, timetable ICS URL, and theme.
+- **Account Flows:** Supports university-email registration with OTP verification, password login, password reset, profile edits, and OTP-protected account deletion.
+- **Appearance:** Includes four persisted themes: Glassmorphism, Arctic Frost, Midnight Blossom, and Cyber Terminal.
 
-### Command Center
+## Architecture
 
-The dashboard fetches live assignments and timetable events, counts active and completed work, highlights upcoming deadlines, and presents a daily AI briefing. It also hosts the FlowStudy assistant, which can use current workload and schedule context to suggest next actions.
-
-### Assignments Kanban
-
-The assignments view normalizes the connected Canvas ICS feed into draggable cards:
-
-- **To Do** for newly discovered work
-- **In Progress** for active work
-- **Completed** for finished work
-
-Moving a card sends its new status to the API. The page also keeps a local cache so a previous view can appear while a fresh sync is loading.
-
-### Master Timetable
-
-The timetable view parses an ICS calendar into a Monday-to-Friday schedule. Events include a title, date, time range, location, professor placeholder, and inferred type such as Lecture, Lab, or Seminar. The view supports week navigation, a Today action, event details, and a current-time line.
-
-### Challenge Arena and progression
-
-The Arena asks the backend to generate five multiple-choice questions for a module and topic list. Difficulty controls the per-question timer and XP ceiling:
-
-| Difficulty | Timer | Maximum XP |
-| --- | ---: | ---: |
-| Easy | 60 seconds | 15 |
-| Medium | 45 seconds | 30 |
-| Hard | 30 seconds | 50 |
-
-Successful runs update the user's XP. The backend promotes users when their accumulated XP reaches the current level threshold. Rank titles are **Novice**, **Scholar**, **Architect**, **Grandmaster**, and **Void Walker**.
-
-### Onboarding and appearance
-
-After registration, onboarding stores a university, degree level, and normalized course. Users can then connect a Canvas assignment ICS URL and a university timetable ICS URL from settings. Themes are stored locally for instant feedback and persisted for authenticated users.
-
----
-
-## Architecture and data flow
-
-\`\`\`
+\`\`\`text
 Next.js App Router / React / Tailwind CSS
                     |
                     | JSON over HTTP + JWT
@@ -66,57 +37,41 @@ FastAPI / Uvicorn / SQLAlchemy
 
 ### Frontend
 
-- \`frontend/app/\` contains the landing, auth, onboarding, dashboard, assignments, timetable, challenge, about, and documentation routes.
-- \`frontend/components/Navbar.tsx\` provides authentication-aware navigation, appearance controls, and sign out.
-- \`frontend/lib/constants.tsx\` defines the available themes and landing-page feature cards.
-- \`react-markdown\` and \`remark-gfm\` render this page from the \`README_CONTENT\` constant.
+- \`frontend/app/\` contains the App Router pages for landing, authentication, onboarding, dashboard, assignments, timetable, challenge, about, and in-app documentation.
+- \`frontend/components/Navbar.tsx\` provides route navigation, authentication-aware actions, theme selection, and sign out.
+- \`frontend/lib/constants.tsx\` contains landing-page feature metadata and theme definitions.
+- \`react-markdown\` with \`remark-gfm\` renders the technical guide at \`/readme\`.
 
 ### Backend
 
-- \`backend/app/main.py\` creates the FastAPI app, database tables, CORS policy, and \`/api/v1\` router.
-- \`backend/app/api/v1/endpoints/\` implements auth, user, dashboard, assignment, and challenge routes.
-- \`backend/app/services/ics_parser.py\` fetches and normalizes ICS feeds.
-- \`backend/app/services/ai_service.py\` calls Gemini for the daily briefing, chat, and Arena questions.
-- \`backend/app/models/\` and \`backend/app/schemas/\` define persistence and API contracts.
+- \`backend/app/main.py\` creates the FastAPI application, database tables, CORS policy, and \`/api/v1\` router.
+- \`backend/app/api/v1/endpoints/\` contains authentication, user, dashboard, assignment, and challenge routes.
+- \`backend/app/services/ics_parser.py\` fetches and normalizes ICS feeds for assignments and timetable events.
+- \`backend/app/services/ai_service.py\` calls Gemini for daily briefings, chat responses, and arena questions.
+- \`backend/app/models/\` and \`backend/app/schemas/\` define persistence models and API contracts.
 
-### Request lifecycle
+## Main API surface
 
-1. A user registers with a \`.ac.uk\` address and confirms the email OTP.
-2. Login returns a JWT, which the browser stores for authenticated API calls.
-3. Onboarding saves university and course context.
-4. The dashboard fetches current workload and schedule data, then supplies that context to the AI briefing and assistant.
-5. ICS-backed pages refresh live feeds while retaining a local cached view.
-6. Arena completion sends earned XP back to the user endpoint.
-
----
-
-## API map
-
-Protected routes use an \`Authorization\` header containing the issued JWT.
+All protected routes use an \`Authorization\` header containing the issued JWT.
 
 | Area | Routes |
 | --- | --- |
 | Authentication | \`POST /api/v1/auth/login\`, \`/register\`, \`/verify-registration\`, \`/forgot-password\`, \`/reset-password\` |
-| User | \`GET /api/v1/users/me\`, university list, profile, settings, ICS-link, and XP endpoints |
+| User profile | \`GET /api/v1/users/me\`, \`GET /api/v1/users/universities\`, profile, university, theme/course, ICS-link, XP endpoints |
 | Dashboard | \`GET /api/v1/dashboard/\`, \`/dashboard\`, \`/dashboard/assignments/live\`, \`/dashboard/timetable/live\` |
 | Assistant | \`POST /api/v1/dashboard/chat/\`, \`GET /api/v1/dashboard/chat/history\` |
-| Assignments | CRUD under \`/api/v1/assignments/\` and \`POST /api/v1/assignments/sync-canvas\` |
+| Assignments | CRUD under \`/api/v1/assignments/\`, plus \`/api/v1/assignments/sync-canvas\` |
 | Challenge | \`POST /api/v1/challenge/generate\` |
 
----
+## Local development
 
-## Security, limits, and known boundaries
+### Prerequisites
 
-- Passwords are hashed with bcrypt and sessions use JWT bearer tokens.
-- Registration, password reset, profile edits, and account deletion use six-digit email OTPs where applicable.
-- Backend queries scope user-owned assignments and chat messages to the authenticated user.
-- Chat is limited to ten requests per minute. The browser limits Arena starts to three per day.
-- The backend currently allows the local frontend origin and the frontend uses a local API URL. Production deployments must move secrets and API URLs to environment variables, restrict CORS, use HTTPS, and rotate the JWT secret.
-- ICS feeds are fetched on demand. They remain dependent on the university or LMS feed being valid and reachable.
-
----
-
-## Run locally
+- Node.js and npm
+- Python 3.12 or newer
+- A PostgreSQL database reachable through the backend configuration
+- A Gemini API key for AI features
+- An email provider configuration for OTP flows
 
 ### Backend
 
@@ -126,7 +81,7 @@ uv sync
 uv run uvicorn app.main:app --reload --port 8000
 \`\`\`
 
-Configure the database, \`GEMINI_API_KEY\`, JWT secret, and email provider before starting the API. Keep credentials in environment variables.
+Set the backend environment values before starting it. At minimum, configure the database connection, \`GEMINI_API_KEY\`, JWT secret, and email settings. Do not commit \`.env\` files or credentials.
 
 ### Frontend
 
@@ -136,7 +91,25 @@ npm install
 npm run dev
 \`\`\`
 
-Open [http://localhost:3000](http://localhost:3000). Use \`npm run build\` and \`npm run start\` for a production build, or \`npm run lint\` for ESLint.
+Open [http://localhost:3000](http://localhost:3000). The production commands are \`npm run build\` followed by \`npm run start\`; \`npm run lint\` runs the configured ESLint checks.
+
+## Data and caching notes
+
+- Dashboard, assignment, and timetable pages use local storage for a fast cached first render, then request fresh data from the API.
+- The dashboard uses session storage to avoid repeatedly requesting the daily AI briefing in the same browser session.
+- The Challenge Arena limits the browser to three arena runs per day and the chat endpoint is limited to ten requests per minute by the backend.
+- ICS feeds are fetched on demand and are not a replacement for the university's source system.
+
+## Security and production readiness
+
+- Passwords are hashed with bcrypt and login returns a JWT bearer token.
+- Registration, password reset, profile changes, and account deletion use six-digit email OTPs where applicable.
+- User-owned records are filtered by the authenticated user on backend queries.
+- Before production, move all secrets to environment variables, use a production-grade secret rotation policy, restrict CORS to deployed origins, serve the API over HTTPS, and replace the hard-coded local API URL with environment-based configuration.
+
+## Project status
+
+FlowStudy is an actively developed beta. The \`/about\` page describes the product, while \`/readme\` exposes the same technical overview inside the application. Behavior described here reflects the current local implementation rather than a hosted production deployment.
 `;
 
 export default function ReadmePage() {
