@@ -100,7 +100,7 @@ export function FlowSoundProvider({ children }: { children: React.ReactNode }) {
       */}
       <audio
         ref={audioRef}
-        src="https://radio.plaza.one/mp3"
+        src="https://ice1.somafm.com/groovesalad-128-aac"
         preload="none"
         crossOrigin="anonymous"
       />
