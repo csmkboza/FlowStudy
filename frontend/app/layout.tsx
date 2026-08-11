@@ -24,12 +24,11 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'only dark',
-  themeColor: '#0f172a', // Locks the mobile browser's top address bar to match your theme
+  themeColor: '#0f172a',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1, // Prevents accidental zooming on mobile which breaks the layout
+  maximumScale: 1,
 };
-
 
 export default function RootLayout({
   children,
