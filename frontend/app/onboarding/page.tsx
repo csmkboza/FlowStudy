@@ -48,7 +48,7 @@ export default function OnboardingPage() {
       }
 
       try {
-        const response = await fetch("http://localhost:8000/api/v1/users/universities", {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/universities`, {
           headers: { "Authorization": `Bearer ${token}` }
         });
 
@@ -100,7 +100,7 @@ export default function OnboardingPage() {
 
     try {
       // 1. Save University
-      const uniRes = await fetch("http://localhost:8000/api/v1/users/me/university", {
+      const uniRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/university`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -117,7 +117,7 @@ export default function OnboardingPage() {
       const currentTheme = localStorage.getItem('flowstudy_theme') || 'default';
       const normalizedCourse = normalizeProgramCourse(degreeType, courseName);
       
-      const profileRes = await fetch("http://localhost:8000/api/v1/users/settings", {
+      const profileRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
