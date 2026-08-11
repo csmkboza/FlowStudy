@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -44,19 +44,19 @@ const LOADING_MESSAGES = [
 const OTHER_UNIVERSITY = { id: "other", name: "Other / Not Listed" };
 const isUniversityEmail = (email: string) => /@.+\.ac\.uk$/i.test(email.trim());
 
-export default function Dashboard() {
+function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-
+  
   const [user, setUser] = useState<UserProfile | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-
+  
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
-
+  
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: string, content: string }[]>([]);
   const [isChatLoading, setIsChatLoading] = useState(false);
@@ -64,35 +64,35 @@ export default function Dashboard() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-
+  
   const [isSettingsOpen, setIsSettingsOpen] = useState(() => searchParams.get("openSettings") === "1");
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [showArenaSetup, setShowArenaSetup] = useState(false);
   const [showRankModal, setShowRankModal] = useState(false);
-
+  
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-
+  
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editUniversity, setEditUniversity] = useState("");
   const [editCourse, setEditCourse] = useState("");
-
+  
   const [emptyFields, setEmptyFields] = useState<string[]>([]);
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [universities, setUniversities] = useState<UniversityOption[]>([]);
-
+  
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
   const [otpPurpose, setOtpPurpose] = useState<"edit" | "delete" | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
   const [otpError, setOtpError] = useState("");
 
   const [toasts, setToasts] = useState<Toast[]>([]);
-
+  
   // Arena State
   const [arenaConfig, setArenaConfig] = useState({ module: "", topics: "", diff: "medium", isCustomModule: false });
   const [availableModules, setAvailableModules] = useState<string[]>([]);
@@ -100,7 +100,8 @@ export default function Dashboard() {
   const [showTopicSuggestions, setShowTopicSuggestions] = useState(false);
 
   const { isPlaying: isAudioPlaying, isMuted: isAudioMuted, volume: audioVolume, togglePlayback: toggleAudio, toggleMute: toggleAudioMute, setVolume: setAudioVolume, refreshStream } = useFlowSound();
-
+  const [isFlowSoundMenuOpen, setIsFlowSoundMenuOpen] = useState(false);
+  
   const dropdownRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
 
@@ -166,7 +167,7 @@ export default function Dashboard() {
 
     const cachedData = localStorage.getItem("flowstudy_dashboard");
     if (cachedData) {
-      try { setDashboardData(JSON.parse(cachedData)); setLoading(false); } catch (e) { }
+      try { setDashboardData(JSON.parse(cachedData)); setLoading(false); } catch(e) {}
     }
 
     const fetchDashboard = async (token: string) => {
@@ -259,7 +260,7 @@ export default function Dashboard() {
       setTopicSuggestions([]);
       return;
     }
-
+    
     const mod = arenaConfig.module.toLowerCase();
     const suggestions = new Set<string>();
 
@@ -287,7 +288,7 @@ export default function Dashboard() {
 
   const handleTopicSelect = (topic: string) => {
     const parts = arenaConfig.topics.split(',');
-    parts.pop();
+    parts.pop(); 
     const newTopics = parts.length > 0 && parts[0] !== "" ? `${parts.join(', ').trim()}, ${topic}, ` : `${topic}, `;
     setArenaConfig(prev => ({ ...prev, topics: newTopics }));
     setShowTopicSuggestions(false);
@@ -333,7 +334,7 @@ export default function Dashboard() {
         }
         throw new Error("Chat failed");
       }
-
+      
       setAiStatus("online");
       const data = await response.json() as { reply: string; mutations?: ChatMutation[] };
 
@@ -1082,5 +1083,26 @@ export default function Dashboard() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function Dashboard() {
+  return (
+    <Suspense fallback={
+      <div className="h-screen overflow-hidden bg-theme-main text-theme-text font-sans flex items-center justify-center relative transition-colors duration-500">
+        <div className="theme-effect-bg"></div>
+        <div className="flex flex-col items-center justify-center space-y-5 text-center z-10">
+          <div className="relative flex items-center justify-center">
+            <div className="absolute inset-0 rounded-full bg-theme-primary/20 blur-2xl animate-pulse"></div>
+            <div className="w-14 h-14 rounded-full border-4 border-theme-primary/25 border-t-theme-primary animate-spin shadow-xp-glow"></div>
+          </div>
+          <div className="space-y-1">
+            <p className="text-theme-text font-semibold tracking-wide">Initializing secure connection...</p>
+          </div>
+        </div>
+      </div>
+    }>
+      <DashboardContent />
+    </Suspense>
   );
 }
