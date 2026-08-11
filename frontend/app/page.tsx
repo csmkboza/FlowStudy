@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { LANDING_FEATURES } from "../lib/constants";
+import { LANDING_FEATURES, APP_THEMES } from "../lib/constants";
 import Navbar from "../components/Navbar";
 
 export default function HomePage() {
@@ -12,11 +12,16 @@ export default function HomePage() {
   const currentPos = useRef({ x: 0, y: 0 });
   const rafRef = useRef<number | null>(null);
 
+  // Theme states for Landing Page Demo
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+  const [currentTheme, setCurrentTheme] = useState("default");
+
   useEffect(() => {
     setIsClient(true);
     
     // Ensure the theme initializes correctly on mount
     const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
+    setCurrentTheme(activeTheme);
     document.documentElement.setAttribute('data-theme', activeTheme);
 
     const onMove = (ev: MouseEvent) => {
@@ -76,6 +81,13 @@ export default function HomePage() {
       observer.disconnect(); 
     };
   }, []);
+
+  // Save demo theme to local storage
+  const handleSaveTheme = () => {
+    localStorage.setItem('flowstudy_theme', currentTheme);
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    setIsThemeModalOpen(false);
+  };
 
   return (
     <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
@@ -153,7 +165,7 @@ export default function HomePage() {
             </svg>
           </div>
           
-          <div className="inline-flex items-center gap-3 px-4 py-2 !rounded-full glass-panel mb-8 hover:border-theme-primary/50 transition-all hover:scale-105 duration-300 hover:brightness-110">
+          <div className="inline-flex items-center gap-3 px-4 py-2 !rounded-full glass-panel mb-8 hover:border-theme-primary/50 transition-all hover:scale-105 duration-300 hover:brightness-110 cursor-default">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
@@ -207,6 +219,54 @@ export default function HomePage() {
           </div>
         </footer>
       </main>
+
+      {/* Floating Theme Toggle (Bottom Left) */}
+      <button 
+        onClick={() => setIsThemeModalOpen(true)}
+        className="fixed bottom-6 left-6 z-[60] p-3 md:p-4 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary !rounded-full shadow-2xl active:scale-95 group flex items-center gap-3 animate-fade-in-up"
+        aria-label="Customize Appearance"
+      >
+        <svg className="w-5 h-5 transition-transform group-hover:rotate-180 duration-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+        </svg>
+        <span className="text-xs font-bold uppercase tracking-wider hidden md:block pr-1">Theme</span>
+      </button>
+
+      {/* Theme Customization Modal */}
+      {isThemeModalOpen && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity" onClick={() => setIsThemeModalOpen(false)}>
+          <div className="glass-panel p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-6 relative z-10">
+              <h3 className="text-2xl font-bold text-theme-text">Preview Theme</h3>
+              <button onClick={() => setIsThemeModalOpen(false)} className="text-theme-muted hover:text-theme-text transition-colors active:scale-95 text-xl">✕</button>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-3 relative z-10">
+              {APP_THEMES.map((theme) => {
+                const isSelected = currentTheme === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    onClick={() => {
+                      setCurrentTheme(theme.id);
+                      document.documentElement.setAttribute('data-theme', theme.id);
+                    }}
+                    className={`py-4 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all duration-300 ${isSelected ? 'scale-105' : 'bg-black/40 border-theme-border text-theme-muted hover:border-theme-primary/50 hover:text-theme-text'}`}
+                    style={isSelected ? { backgroundColor: `${theme.hex}20`, borderColor: theme.hex, color: theme.hex, boxShadow: `0 0 20px ${theme.shadow}` } : {}}
+                  >
+                    {theme.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-8 relative z-10">
+              <button onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
+                Apply Appearance
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
