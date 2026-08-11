@@ -7,6 +7,7 @@ import Navbar from "../components/Navbar";
 
 export default function HomePage() {
   const [isClient, setIsClient] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false); // <-- Added Auth State
   const blobRef = useRef<HTMLDivElement | null>(null);
   const targetPos = useRef({ x: 0, y: 0 });
   const currentPos = useRef({ x: 0, y: 0 });
@@ -18,7 +19,11 @@ export default function HomePage() {
 
   useEffect(() => {
     setIsClient(true);
-    
+
+    // Check if user is already authenticated
+    const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
+    setIsLoggedIn(!!token);
+
     // Ensure the theme initializes correctly on mount
     const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
     setCurrentTheme(activeTheme);
@@ -36,7 +41,7 @@ export default function HomePage() {
     const animate = () => {
       const cur = currentPos.current;
       const tgt = targetPos.current;
-      
+
       cur.x = lerp(cur.x, tgt.x, 0.14);
       cur.y = lerp(cur.y, tgt.y, 0.14);
 
@@ -113,7 +118,7 @@ export default function HomePage() {
 
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
-      
+
       {/* Decorative Glow */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-theme-primary/10 rounded-full blur-[120px] pointer-events-none z-0 transition-colors duration-500"></div>
 
@@ -124,48 +129,47 @@ export default function HomePage() {
       <main className="max-w-7xl mx-auto px-6 pt-12 md:pt-24 pb-32 text-center relative z-20">
         <div className="relative animate-fade-in-up">
           <div className="w-32 h-32 md:w-48 md:h-48 bg-xp-gradient rounded-theme shadow-xp-glow mx-auto mb-8 overflow-hidden p-[3px]">
-<svg 
-  xmlns="http://www.w3.org/2000/svg" 
-  viewBox="0 0 100 100" 
-  width="100%" 
-  height="100%"
->
-  <rect 
-    x="5" 
-    y="5" 
-    width="90" 
-    height="90" 
-    style={{ 
-      fill: 'var(--bg-main)',
-      stroke: 'var(--border-color)',
-      strokeWidth: 2,
-      transition: 'all 0.5s ease', 
-      rx: 'calc(var(--ui-radius) * 0.85)', 
-      ry: 'calc(var(--ui-radius) * 0.85)' 
-    }} 
-  />
-  
-  <text 
-    x="4" 
-    y="85" 
-    style={{ 
-      fontFamily: "'Caveat', cursive",
-      fontSize: '64px',
-      fontWeight: 700,
-      fill: 'var(--primary-color)',
-      letterSpacing: '-2px',
-      filter: 'drop-shadow(0px 0px 8px var(--primary-color))',
-      WebkitMaskImage: 'linear-gradient(to right, black 60%, transparent 100%)',
-      maskImage: 'linear-gradient(to right, black 60%, transparent 100%)',
-      transition: 'fill 0.5s ease, filter 0.5s ease' 
-    }}
-  >
-    flow
-  </text>
-</svg>
+            <svg 
+              xmlns="http://www.w3.org/2000/svg" 
+              viewBox="0 0 100 100" 
+              width="100%" 
+              height="100%"
+            >
+              <rect 
+                x="5" 
+                y="5" 
+                width="90" 
+                height="90" 
+                style={{ 
+                  fill: 'var(--bg-main)',
+                  stroke: 'var(--border-color)',
+                  strokeWidth: 2,
+                  transition: 'all 0.5s ease', 
+                  rx: 'calc(var(--ui-radius) * 0.85)', 
+                  ry: 'calc(var(--ui-radius) * 0.85)' 
+                }} 
+              />
 
+              <text 
+                x="4" 
+                y="85" 
+                style={{ 
+                  fontFamily: "'Caveat', cursive",
+                  fontSize: '64px',
+                  fontWeight: 700,
+                  fill: 'var(--primary-color)',
+                  letterSpacing: '-2px',
+                  filter: 'drop-shadow(0px 0px 8px var(--primary-color))',
+                  WebkitMaskImage: 'linear-gradient(to right, black 60%, transparent 100%)',
+                  maskImage: 'linear-gradient(to right, black 60%, transparent 100%)',
+                  transition: 'fill 0.5s ease, filter 0.5s ease' 
+                }}
+              >
+                flow
+              </text>
+            </svg>
           </div>
-          
+
           <div className="inline-flex items-center gap-3 px-4 py-2 !rounded-full glass-panel mb-8 hover:border-theme-primary/50 transition-all hover:scale-105 duration-300 hover:brightness-110 cursor-default">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -184,12 +188,13 @@ export default function HomePage() {
           <p className="max-w-2xl mx-auto text-base md:text-xl text-theme-muted mb-12 leading-relaxed font-medium px-4 md:px-0">
             Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.
           </p>
-          
+
+          {/* Dynamically swap button text and destination based on Auth State */}
           <Link
-            href="/register"
-            className="inline-block mt-2 w-full max-w-[200px] px-6 py-3.5 text-sm font-bold bg-theme-primary text-[var(--btn-text)] rounded-xl shadow-xp-glow active:scale-95"
+            href={isLoggedIn ? "/dashboard" : "/register"}
+            className="inline-block mt-2 w-full max-w-[200px] px-6 py-3.5 text-sm font-bold bg-theme-primary text-[var(--btn-text)] rounded-xl shadow-xp-glow active:scale-95 transition-all"
           >
-            Get Started
+            {isLoggedIn ? "Go to Dashboard" : "Get Started"}
           </Link>
         </div>
 
@@ -240,7 +245,7 @@ export default function HomePage() {
               <h3 className="text-2xl font-bold text-theme-text">Preview Theme</h3>
               <button onClick={() => setIsThemeModalOpen(false)} className="text-theme-muted hover:text-theme-text transition-colors active:scale-95 text-xl">✕</button>
             </div>
-            
+
             <div className="grid grid-cols-2 gap-3 relative z-10">
               {APP_THEMES.map((theme) => {
                 const isSelected = currentTheme === theme.id;
