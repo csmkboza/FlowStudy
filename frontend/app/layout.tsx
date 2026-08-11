@@ -1,4 +1,5 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
+import type { Viewport } from 'next';
 import Script from "next/script";
 import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
