@@ -60,6 +60,9 @@ export default function RootLayout({
           name="apple-mobile-web-app-status-bar-style"
           content="black-translucent"
         />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Montserrat:wght@500;700&family=Quicksand:wght@500;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet" />
         <Script
           id="theme-initializer"
           strategy="beforeInteractive"
