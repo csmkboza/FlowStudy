@@ -129,30 +129,9 @@ export default function HomePage() {
   viewBox="0 0 100 100" 
   width="100%" 
   height="100%"
-  className="forced-color-adjust-none"
-  style={{ forcedColorAdjust: 'none' }}
+  style={{ forcedColorAdjust: 'none', isolation: 'isolate' }}
 >
   <defs>
-    <style>
-      {`
-        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap');
-        .glass-bg {
-          fill: var(--bg-main);
-          stroke: var(--border-color);
-          stroke-width: 2;
-        }
-        .chalk-text {
-          font-family: 'Caveat', cursive;
-          font-size: 64px;
-          font-weight: 700;
-          fill: var(--primary-color);
-          letter-spacing: -2px;
-        }
-        .glow {
-          filter: drop-shadow(0px 0px 8px var(--primary-color));
-        }
-      `}
-    </style>
     <linearGradient id="fadeEdge" x1="0" y1="0" x2="1" y2="0">
       <stop offset="60%" stopColor="white" />
       <stop offset="100%" stopColor="transparent" />
@@ -162,10 +141,35 @@ export default function HomePage() {
     </mask>
   </defs>
 
-  <rect x="5" y="5" width="90" height="90" className="glass-bg rounded-[calc(var(--ui-radius)*0.85)]" style={{ transition: 'all 0.5s ease', rx: 'calc(var(--ui-radius) * 0.85)', ry: 'calc(var(--ui-radius) * 0.85)' }} />
+  <rect 
+    x="5" 
+    y="5" 
+    width="90" 
+    height="90" 
+    style={{ 
+      fill: 'var(--bg-main)',
+      stroke: 'var(--border-color)',
+      strokeWidth: 2,
+      transition: 'all 0.5s ease', 
+      rx: 'calc(var(--ui-radius) * 0.85)', 
+      ry: 'calc(var(--ui-radius) * 0.85)' 
+    }} 
+  />
   
   <g mask="url(#edgeMask)">
-    <text x="4" y="85" className="chalk-text glow" style={{ transition: 'fill 0.5s ease, filter 0.5s ease' }}>
+    <text 
+      x="4" 
+      y="85" 
+      style={{ 
+        fontFamily: "'Caveat', cursive",
+        fontSize: '64px',
+        fontWeight: 700,
+        fill: 'var(--primary-color)',
+        letterSpacing: '-2px',
+        filter: 'drop-shadow(0px 0px 8px var(--primary-color))',
+        transition: 'fill 0.5s ease, filter 0.5s ease' 
+      }}
+    >
       flow
     </text>
   </g>
