@@ -100,7 +100,7 @@ export function FlowSoundProvider({ children }: { children: React.ReactNode }) {
       */}
       <audio
         ref={audioRef}
-        src="https://stream.zeno.fm/f3wvbbqmdg8uv"
+        src="https://radio.plaza.one/mp3"
         preload="none"
         crossOrigin="anonymous"
       />
