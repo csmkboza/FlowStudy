@@ -6,45 +6,34 @@ import { useRouter, usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useFlowSound } from "../lib/FlowSoundContext";
 
+// Dynamically import the modal so it doesn't block the main thread on load
 const ThemeModal = dynamic(() => import('./ThemeModal'), { ssr: false });
 
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   
+  const [mounted, setMounted] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState(() => {
-    if (typeof window === "undefined") return "default";
-    return localStorage.getItem("flowstudy_theme") || "default";
-  });
+  const [currentTheme, setCurrentTheme] = useState("default");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [mounted, setMounted] = useState(false);
   
   const { isPlaying, isMuted, volume, togglePlayback, toggleMute, setVolume, refreshStream } = useFlowSound();
 
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  useEffect(() => {
+    
     const checkAuthStatus = () => {
       setIsLoggedIn(!!localStorage.getItem("flowstudy_token"));
     };
-
-    const syncTheme = () => {
-      setCurrentTheme(localStorage.getItem("flowstudy_theme") || "default");
-    };
-
+    
     checkAuthStatus();
-    syncTheme();
+    const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
+    setCurrentTheme(activeTheme);
 
     window.addEventListener("storage", checkAuthStatus);
-    window.addEventListener("storage", syncTheme);
-    return () => {
-      window.removeEventListener("storage", checkAuthStatus);
-      window.removeEventListener("storage", syncTheme);
-    };
+    return () => window.removeEventListener("storage", checkAuthStatus);
   }, [pathname]);
 
   const handleLogout = () => {
@@ -162,22 +151,16 @@ export default function Navbar() {
         {/* RIGHT SIDE: Navigation & Actions */}
         <div className="flex items-center gap-4 sm:gap-5">
           <div className="hidden lg:flex items-center gap-3 mr-1 px-4 py-2 rounded-full bg-theme-text/5 border border-theme-text/10 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.18)] ring-1 ring-theme-text/5">
-            <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" title="GitHub profile" aria-label="GitHub profile" className="group relative text-theme-muted hover:text-theme-primary transition-colors">
-              <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-theme-text px-2 py-1 text-[10px] font-semibold tracking-wide text-theme-bg opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
-                GitHub
-              </span>
-              <svg aria-hidden="false" focusable="true" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
+            <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" className="text-theme-muted hover:text-theme-primary transition-colors">
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
             </a>
             <span className="text-theme-muted/50 text-sm font-medium select-none px-0.5">|</span>
-            <a href="https://www.linkedin.com/in/kgbozan" target="_blank" rel="noopener noreferrer" title="LinkedIn profile" aria-label="LinkedIn profile" className="group relative text-theme-muted hover:text-theme-primary transition-colors">
-              <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-theme-text px-2 py-1 text-[10px] font-semibold tracking-wide text-theme-bg opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
-                LinkedIn
-              </span>
-              <svg aria-hidden="false" focusable="true" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452H16.88v-5.569c0-1.328-.024-3.037-1.853-3.037-1.853 0-2.136 1.447-2.136 2.94v5.666H9.326V9h3.425v1.561h.049c.477-.9 1.637-1.85 3.368-1.85 3.602 0 4.266 2.37 4.266 5.456v6.285ZM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125ZM7.116 20.452H3.558V9h3.558v11.452ZM22.225 0H1.771C.792 0 0 .771 0 1.724v20.553C0 23.２２８ ２４ ２２．２７７V１．７２４C２４．０．７７１ ２３．２０６ ０ ２２．２２５ ０Z" /></svg>
+            <a href="https://www.linkedin.com/in/kgbozan" target="_blank" rel="noopener noreferrer" className="text-theme-muted hover:text-theme-primary transition-colors">
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452H16.88v-5.569c0-1.328-.024-3.037-1.853-3.037-1.853 0-2.136 1.447-2.136 2.94v5.666H9.326V9h3.425v1.561h.049c.477-.9 1.637-1.85 3.368-1.85 3.602 0 4.266 2.37 4.266 5.456v6.285ZM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125ZM7.116 20.452H3.558V9h3.558v11.452ZM22.225 0H1.771C.792 0 0 .771 0 1.724v20.553C0 23.228.792 24 1.771 24h20.451C23.206 24 24 23.228 24 22.277V1.724C24 .771 23.206 0 22.225 0Z" /></svg>
             </a>
           </div>
 
-          <div className="flex items-center gap-3 transition-opacity duration-500 opacity-100">
+          <div className={`flex items-center gap-3 transition-opacity duration-500 ${mounted ? 'opacity-100' : 'opacity-0'}`}>
             {!isLoggedIn ? (
               <>
                 <Link 
@@ -273,13 +256,13 @@ export default function Navbar() {
               </button>
 
               <div className="flex items-center justify-around pt-3 mt-1 border-t border-theme-border/50">
-                <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" aria-label="GitHub" className="flex items-center gap-2 text-xs font-semibold text-theme-muted hover:text-theme-primary transition-colors py-1">
-                  <svg aria-hidden="true" focusable="false" className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
+                <a href="https://github.com/csmkboza/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-semibold text-theme-muted hover:text-theme-primary transition-colors py-1">
+                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.388.6.113.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.725-4.042-1.61-4.042-1.61-.546-1.387-1.336-1.757-1.336-1.757-1.09-.745.084-.729.084-.729 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.306 3.495.999.109-.776.417-1.305.76-1.605-2.665-.3-5.467-1.333-5.467-5.93 0-1.31.468-2.382 1.236-3.222-.124-.3-.536-1.52.117-3.176 0 0 1.008-.322 3.3 1.23a11.43 11.43 0 0 1 6.004 0c2.29-1.552 3.296-1.23 3.296-1.23.655 1.656.243 2.876.12 3.176.77.84 1.235 1.912 1.235 3.222 0 4.608-2.807 5.628-5.479 5.922.43.372.823 1.102.823 2.222 0 1.606-.014 2.898-.014 3.292 0 .318.216.69.825.576C20.565 21.797 24 17.298 24 12c0-6.63-5.37-12-12-12z" /></svg>
                   GitHub
                 </a>
                 <span className="text-theme-muted/30">•</span>
-                <a href="https://www.linkedin.com/in/kgbozan" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className="flex items-center gap-2 text-xs font-semibold text-theme-muted hover:text-theme-primary transition-colors py-1">
-                  <svg aria-hidden="true" focusable="false" className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452H16.88v-5.569c0-1.328-.024-3.037-1.853-3.037-1.853 0-2.136 1.447-2.136 2.94v5.666H9.326V9h3.425v1.561h.049c.477-.9 1.637-1.85 3.368-1.85 3.602 0 4.266 2.37 4.266 5.456v6.285ZM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125ZM7.116 20.452H3.558V9h3.558v11.452ZM22.225 0H1.771C.792 0 0 .771 0 1.724v20.553C0 23.228.792 24 1.771 24h20.451C23.206 24 24 23.228 24 22.277V1.724C24 .771 23.206 0 22.225 0Z" /></svg>
+                <a href="https://www.linkedin.com/in/kgbozan" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-semibold text-theme-muted hover:text-theme-primary transition-colors py-1">
+                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452H16.88v-5.569c0-1.328-.024-3.037-1.853-3.037-1.853 0-2.136 1.447-2.136 2.94v5.666H9.326V9h3.425v1.561h.049c.477-.9 1.637-1.85 3.368-1.85 3.602 0 4.266 2.37 4.266 5.456v6.285ZM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125ZM7.116 20.452H3.558V9h3.558v11.452ZM22.225 0H1.771C.792 0 0 .771 0 1.724v20.553C0 23.228.792 24 1.771 24h20.451C23.206 24 24 23.228 24 22.277V1.724C24 .771 23.206 0 22.225 0Z" /></svg>
                   LinkedIn
                 </a>
               </div>
