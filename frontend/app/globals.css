@@ -76,13 +76,13 @@
   :root, [data-theme="default"] {
     --bg-main: #0f172a;
     --panel-bg: rgba(30, 41, 59, 0.7);
-    --primary-color: #a855f7;
+    --primary-color: #9333ea;
     --accent-color: #ec4899;
     --text-color: #f8fafc;
     --btn-text: #ffffff;
     --muted-color: #9ca3af;
     --border-color: rgba(255, 255, 255, 0.15);
-    --xp-fill: linear-gradient(to right, #a855f7, #ec4899);
+    --xp-fill: linear-gradient(to right, #9333ea, #ec4899);
     --xp-glow: 0 0 10px rgba(236, 72, 153, 0.5);
     --ui-radius: 1.5rem;
     --font-primary: system-ui, -apple-system, sans-serif;
