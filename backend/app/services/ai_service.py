@@ -162,13 +162,13 @@ class AIService:
             return "Welcome to FlowStudy. Your command center is ready."
 
     @staticmethod
-    async def generate_arena_questions(module_name: str, topics: list, diff: str, course: str, level: int) -> dict:
+    async def generate_arena_questions(module_name: str, topics: list, diff: str, course: str, level: int, question_count=5) -> dict:
         try:
             diff_guide = "Make the questions straightforward and foundational." if diff == "easy" else \
                          "Make the questions academically standard for undergraduates. Avoid overly obscure technical trivia." if diff == "medium" else \
                          "Make the questions highly advanced, focusing on edge cases and deep theory."
 
-            sys_instruct = f"You are the FlowStudy Challenge Engine. The user is a Level {level} student studying {course}. Generate 5 multiple-choice questions for the module '{module_name}' focusing on {', '.join(topics)}. DIFFICULTY: {diff}. {diff_guide} Return ONLY valid JSON matching this schema: {{ 'questions': [ {{ 'id': int, 'type': 'multiple-choice', 'question': str, 'options': [str, str, str, str], 'correctAnswer': str, 'explanation': str }} ] }}"
+            sys_instruct = f"You are the FlowStudy Challenge Engine. The user is a Level {level} student studying {course}. Generate {question_count} multiple-choice questions for the module '{module_name}' focusing on {', '.join(topics)}. DIFFICULTY: {diff}. {diff_guide} Return ONLY valid JSON matching this schema: {{ 'questions': [ {{ 'id': int, 'type': 'multiple-choice', 'question': str, 'options': [str, str, str, str], 'correctAnswer': str, 'explanation': str }} ] }}"
             
             response = client.models.generate_content(
                 model="gemini-3.6-flash",
