@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
       transform: 'lucide-react/dist/esm/icons/{{member}}',
     },
   },
+  experimental: {
+    optimizePackageImports: ['lucide-react'],
+  },
 };
 
 export default nextConfig;
