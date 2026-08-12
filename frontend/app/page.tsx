@@ -21,6 +21,7 @@ export default function HomePage() {
   const targetPos = useRef({ x: 0, y: 0 });
   const currentPos = useRef({ x: 0, y: 0 });
   const rafRef = useRef<number | null>(null);
+  const isAnimating = useRef(false);
 
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState("default");
@@ -38,11 +39,33 @@ export default function HomePage() {
   useEffect(() => {
     if (!isClient) return;
 
-    // PERFORMANCE FIX: Only run cursor tracking on devices with a physical mouse
     const hasMouse = window.matchMedia("(pointer: fine)").matches;
     if (!hasMouse) return;
 
     let isFirstMove = true;
+
+    const animate = () => {
+      const cur = currentPos.current;
+      const tgt = targetPos.current;
+
+      const dx = tgt.x - cur.x;
+      const dy = tgt.y - cur.y;
+
+      if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+        cur.x += dx * 0.14;
+        cur.y += dy * 0.14;
+
+        const el = blobRef.current;
+        if (el) {
+          const w = el.offsetWidth;
+          const h = el.offsetHeight;
+          el.style.transform = `translate3d(${cur.x - w / 2}px, ${cur.y - h / 2}px, 0)`;
+        }
+        rafRef.current = requestAnimationFrame(animate);
+      } else {
+        isAnimating.current = false;
+      }
+    };
 
     const onMove = (ev: MouseEvent) => {
       targetPos.current.x = ev.clientX;
@@ -52,34 +75,17 @@ export default function HomePage() {
         setBlobOpacity(0.35);
         isFirstMove = false;
       }
+
+      if (!isAnimating.current) {
+        isAnimating.current = true;
+        rafRef.current = requestAnimationFrame(animate);
+      }
     };
 
     window.addEventListener("mousemove", onMove, { passive: true });
-    const lerp = (a: number, b: number, n: number) => (1 - n) * a + n * b;
-
-    const animate = () => {
-      const cur = currentPos.current;
-      const tgt = targetPos.current;
-
-      if (Math.abs(tgt.x - cur.x) > 0.1 || Math.abs(tgt.y - cur.y) > 0.1) {
-        cur.x = lerp(cur.x, tgt.x, 0.14);
-        cur.y = lerp(cur.y, tgt.y, 0.14);
-
-        const el = blobRef.current;
-        if (el) {
-          const w = el.offsetWidth;
-          const h = el.offsetHeight;
-          el.style.transform = `translate3d(${cur.x - w / 2}px, ${cur.y - h / 2}px, 0)`;
-        }
-      }
-
-      rafRef.current = requestAnimationFrame(animate);
-    };
 
     targetPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     currentPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    
-    rafRef.current = requestAnimationFrame(animate);
 
     return () => {
       window.removeEventListener("mousemove", onMove);

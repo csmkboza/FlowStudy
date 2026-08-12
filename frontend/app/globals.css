@@ -208,8 +208,8 @@
   width: 200%; height: 200%;
   background: linear-gradient(45deg, rgba(168,85,247,0.03), rgba(236,72,153,0.03), rgba(168,85,247,0.03));
   background-size: 50% 50%;
-  /* Keep infinite animation running independently */
   animation: fluid-flow 15s ease-in-out infinite;
+  will-change: transform;
   z-index: -1;
 }
 
