@@ -33,7 +33,6 @@ type DashboardData = {
   ui_settings?: DashboardUiSettings;
 };
 
-// 1. Rename your main component to MasterTimetableContent and remove the 'export default'
 function MasterTimetableContent() {
   const router = useRouter();
 
@@ -515,7 +514,6 @@ function MasterTimetableContent() {
   );
 }
 
-// 2. Create a new default export at the bottom of the file
 export default function MasterTimetablePage() {
   return (
     <Suspense
