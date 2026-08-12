@@ -171,7 +171,7 @@ class AIService:
             sys_instruct = f"You are the FlowStudy Challenge Engine. The user is a Level {level} student studying {course}. Generate {question_count} multiple-choice questions for the module '{module_name}' focusing on {', '.join(topics)}. DIFFICULTY: {diff}. {diff_guide} Return ONLY valid JSON matching this schema: {{ 'questions': [ {{ 'id': int, 'type': 'multiple-choice', 'question': str, 'options': [str, str, str, str], 'correctAnswer': str, 'explanation': str }} ] }}"
             
             response = client.models.generate_content(
-                model="gemini-3.6-flash",
+                model="gemini-3.5-flash-lite", 
                 contents="Generate the JSON payload.",
                 config={
                     "system_instruction": sys_instruct,
