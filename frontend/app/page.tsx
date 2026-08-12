@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useRef, Suspense } from "react";
+import { useEffect, useState, useRef } from "react";
 import dynamic from "next/dynamic";
 import { LANDING_FEATURES } from "../lib/constants";
 import Navbar from "../components/Navbar";
@@ -175,10 +175,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {/* Suspense boundary for PPR streaming content */}
-        <Suspense fallback={<div className="mt-24 md:mt-40 h-64 animate-pulse rounded-2xl glass-panel" />}>
-          <FeatureGrid />
-        </Suspense>
+        <FeatureGrid />
 
         <footer className="mt-12 transition-all duration-500 ease-in-out">
           <div className="mt-auto pt-6 border-t border-theme-border">

@@ -518,11 +518,31 @@ export default function MasterTimetablePage() {
   return (
     <Suspense
       fallback={
-        <div className="h-screen overflow-hidden bg-theme-main text-theme-text flex items-center justify-center relative">
+        <div className="h-screen overflow-hidden bg-theme-main relative">
           <div className="theme-effect-bg"></div>
-          <div className="relative flex items-center justify-center">
-             <div className="absolute inset-0 rounded-full bg-theme-primary/20 blur-2xl animate-pulse"></div>
-             <div className="w-14 h-14 rounded-full border-4 border-theme-primary/25 border-t-theme-primary animate-spin shadow-xp-glow"></div>
+          
+          {/* Mock Navbar Area */}
+          <div className="h-20 w-full glass-panel !rounded-none !border-x-0 !border-t-0 opacity-50"></div>
+          
+          {/* Mock Header Area */}
+          <div className="px-6 py-4 mt-2">
+            <div className="h-12 w-64 bg-theme-primary/20 rounded-lg animate-pulse"></div>
+          </div>
+
+          {/* Mock Calendar Grid */}
+          <div className="max-w-7xl mx-auto p-4 w-full mt-4">
+            <div className="h-[600px] glass-panel rounded-2xl animate-pulse flex">
+              {/* Sidebar time column */}
+              <div className="w-20 border-r border-theme-border bg-black/10"></div>
+              {/* Day columns */}
+              <div className="flex-1 flex">
+                <div className="flex-1 border-r border-theme-border/50"></div>
+                <div className="flex-1 border-r border-theme-border/50"></div>
+                <div className="flex-1 border-r border-theme-border/50"></div>
+                <div className="flex-1 border-r border-theme-border/50"></div>
+                <div className="flex-1"></div>
+              </div>
+            </div>
           </div>
         </div>
       }
