@@ -42,6 +42,7 @@
   75% { transform: translateX(4px); }
 }
 
+/* NEW: Keyframe to fade in the ambient background after the delay */
 @keyframes ambientFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -184,6 +185,7 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  /* Apply the fade-in animation: wait 1.5s, then fade in over 2s */
   animation: ambientFadeIn 2s ease-in-out 1.5s both;
   transition: opacity 0.5s ease;
 }
@@ -206,6 +208,7 @@
   width: 200%; height: 200%;
   background: linear-gradient(45deg, rgba(168,85,247,0.03), rgba(236,72,153,0.03), rgba(168,85,247,0.03));
   background-size: 50% 50%;
+  /* Keep infinite animation running independently */
   animation: fluid-flow 15s ease-in-out infinite;
   z-index: -1;
 }
