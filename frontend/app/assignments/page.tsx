@@ -14,11 +14,21 @@ type AssignmentTask = {
   status: string;
 };
 
+const getUserFriendlyFeedError = (message: string) => {
+  const lower = message.toLowerCase();
+
+  if (lower.includes("invalid") || lower.includes("malformed") || lower.includes("feed") || lower.includes("ics") || lower.includes("url") || lower.includes("link")) {
+    return "Your LMS or timetable feed link appears invalid. Please update it in Settings and try again.";
+  }
+
+  return "We couldn’t sync your assignments feed. Please check your settings and try again.";
+};
+
 // Utilizing theme variables for dynamic column headers
 const COLUMNS = [
   { id: "todo", title: "To Do", color: "text-theme-accent" },
   { id: "in-progress", title: "In Progress", color: "text-theme-primary" },
-  { id: "completed", title: "Completed", color: "text-green-500" }
+  { id: "completed", title: "Finished", color: "text-green-500" }
 ];
 
 export default function AssignmentsKanbanPage() {
@@ -27,6 +37,7 @@ export default function AssignmentsKanbanPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [hasSyncedFeeds, setHasSyncedFeeds] = useState(false);
 
   const hasFetched = useRef(false);
 
@@ -37,11 +48,19 @@ export default function AssignmentsKanbanPage() {
 
     // Fast SWR Load from Cache
     const cachedTasks = localStorage.getItem("flowstudy_tasks");
+    const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
     if (cachedTasks) {
       try {
         setTasks(JSON.parse(cachedTasks));
         setIsLoading(false);
       } catch(e) {}
+    }
+
+    if (cachedDashboard) {
+      try {
+        const dashboard = JSON.parse(cachedDashboard);
+        setHasSyncedFeeds(Boolean(dashboard?.canvas_linked && dashboard?.timetable_linked));
+      } catch (e) {}
     }
 
     const fetchLiveAssignments = async () => {
@@ -62,14 +81,20 @@ export default function AssignmentsKanbanPage() {
         }
 
         const data = await response.json() as AssignmentTask[];
+        const dashboardData = JSON.parse(localStorage.getItem("flowstudy_dashboard") || "null");
+        const isSynced = Boolean(dashboardData?.canvas_linked && dashboardData?.timetable_linked);
+
+        setHasSyncedFeeds(isSynced);
         
         // Cache fresh data and update UI
         localStorage.setItem("flowstudy_tasks", JSON.stringify(data));
         setTasks(data);
       } catch (err) {
         const error = err instanceof Error ? err : new Error("Could not sync with Canvas. Please check your settings.");
-        console.error(err);
-        setError(error.message || "Could not sync with Canvas. Please check your settings.");
+        const friendlyMessage = getUserFriendlyFeedError(error.message);
+        console.error("Failed to sync with Assignments Feed:", error);
+        setHasSyncedFeeds(false);
+        setError(friendlyMessage);
       } finally {
         setIsLoading(false);
       }
@@ -163,7 +188,7 @@ export default function AssignmentsKanbanPage() {
       );
     }
 
-    if (tasks.length === 0) {
+    if (tasks.length === 0 && !hasSyncedFeeds) {
       return (
         <div className="flex-1 flex flex-col items-center justify-center p-6 animate-fade-in-up">
           <div className="max-w-md w-full p-10 glass-panel text-center">
@@ -183,28 +208,38 @@ export default function AssignmentsKanbanPage() {
     }
 
     return (
-      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-6 h-full pb-6 animate-fade-in-up">
+      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 h-full pb-6 animate-fade-in-up">
         {COLUMNS.map(column => (
           <div
             key={column.id}
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, column.id)}
-            className={`flex flex-col glass-panel overflow-hidden transition-all duration-300 ${
+            className={`flex flex-col glass-panel overflow-hidden transition-all duration-300 min-h-[300px] md:min-h-0 ${
               draggedTaskId ? "border-dashed border-theme-primary/50 brightness-110" : ""
             }`}
           >
             {/* Column Header */}
-            <div className="p-4 border-b border-theme-border flex items-center justify-between bg-black/20">
-              <h2 className={`text-sm font-bold uppercase tracking-wider ${column.color}`}>
-                {column.title}
-              </h2>
-              <span className="text-xs font-bold bg-white/5 border border-theme-border px-2.5 py-1 rounded-md text-theme-text shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
-                {tasks.filter(t => t.status === column.id).length}
-              </span>
+            <div className="p-4 border-b border-theme-border bg-black/20">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className={`text-sm font-bold uppercase tracking-wider ${column.color}`}>
+                    {column.title}
+                  </h2>
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-medium text-theme-muted/80" title='Tell FlowMind, "change assignment status"'>
+                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-theme-border bg-white/5 text-[9px] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                      i
+                    </span>
+                    <span>Tell FlowMind, "change assignment status"</span>
+                  </div>
+                </div>
+                <span className="text-xs font-bold bg-white/5 border border-theme-border px-2.5 py-1 rounded-md text-theme-text shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] shrink-0 mt-0.5">
+                  {tasks.filter(t => t.status === column.id).length}
+                </span>
+              </div>
             </div>
 
             {/* Column Body (Scrollable) */}
-            <div className="flex-1 p-4 overflow-y-auto custom-scrollbar space-y-4 relative">
+            <div className="flex-1 p-4 overflow-y-auto custom-scrollbar space-y-4 relative min-h-[180px] md:min-h-0">
               {tasks.filter(t => t.status === column.id).map(task => (
                 <div
                   key={task.id}
@@ -240,7 +275,7 @@ export default function AssignmentsKanbanPage() {
 
               {/* Empty Drop Zone */}
               {tasks.filter(t => t.status === column.id).length === 0 && (
-                <div className={`h-28 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-colors ${draggedTaskId ? 'border-theme-primary/50 bg-theme-primary/10' : 'border-theme-border bg-black/10'}`}>
+                <div className={`flex-1 min-h-[180px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-colors ${draggedTaskId ? 'border-theme-primary/50 bg-theme-primary/10' : 'border-theme-border bg-black/10'}`}>
                   <svg className={`w-6 h-6 ${draggedTaskId ? 'text-theme-primary' : 'text-theme-muted'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                   </svg>

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Navbar from "../../components/Navbar";
+import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
 import { useFlowSound } from "../../lib/FlowSoundContext";
 
 // --- Types ---
@@ -104,6 +105,7 @@ function DashboardContent() {
   
   const dropdownRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
+  const lmsName = dashboardData?.ui_settings?.lms_name || "LMS";
 
   const addToast = (message: string, type: 'success' | 'info' | 'ai' | 'error' = 'ai') => {
     const id = Date.now();
@@ -206,7 +208,7 @@ function DashboardContent() {
             const syncComplete = data.canvas_linked === true && data.timetable_linked === true;
 
             if (!syncComplete) {
-              setChatHistory([{ role: "ai", content: "Welcome to your command center. **Please sync your LMS and Timetable feeds** in the top right so I can begin analyzing your schedule and assignments!" }]);
+              setChatHistory([{ role: "ai", content: `Welcome to your command center. **Please sync your ${lmsName} and Timetable feeds** in the top right so I can begin analyzing your schedule and assignments!` }]);
               setAiStatus("online");
               sessionStorage.setItem("flowstudy_triage_done", "true");
             } else if (historyData.length > 0) {
@@ -517,6 +519,11 @@ function DashboardContent() {
   };
 
   const handleSaveSettings = async () => {
+    if (!isValidIcsLink(timetableUrl) || !isValidIcsLink(canvasUrl)) {
+      addToast("Please enter valid ICS feed URLs before saving.", "error");
+      return;
+    }
+
     setIsSavingSettings(true);
     setSaveSuccess(false);
     try {
@@ -628,7 +635,7 @@ function DashboardContent() {
         <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative h-[calc(100svh-6rem)] min-h-[600px] lg:h-auto lg:min-h-0">
           <div className="absolute top-0 left-0 right-0 h-1 bg-xp-gradient"></div>
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md z-10 flex justify-between items-center shrink-0">
-            <h2 className="text-xl font-bold text-theme-text">FlowStudy Assistant</h2>
+            <h2 className="text-xl font-bold text-theme-text">FlowMind</h2>
             <div className="flex items-center gap-3">
               <span className={`flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors duration-500 ${aiStatus === 'online' ? 'text-green-500 bg-green-500/10 border-green-500/20 shadow-[0_0_10px_rgba(34,197,94,0.2)]' : aiStatus === 'overloaded' ? 'text-amber-500 bg-amber-500/10 border-amber-500/20 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'text-red-500 bg-red-500/10 border-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.2)]'}`}>
                 <span className={`w-2 h-2 rounded-full ${aiStatus === 'online' ? 'bg-green-500 animate-pulse' : aiStatus === 'overloaded' ? 'bg-amber-500 animate-pulse' : 'bg-red-500'}`}></span>
@@ -636,11 +643,19 @@ function DashboardContent() {
               </span>
 
               {/* Account Menu */}
-              <div ref={dropdownRef} className="relative">
-                <button onClick={(e) => { e.stopPropagation(); setIsAccountMenuOpen(!isAccountMenuOpen); }} className="p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsSettingsOpen(true)}
+                  className="sm:hidden p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full"
+                  aria-label="Open settings"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.043 1.724 1.724 0 001.6.571c1.92-.39 3.127 1.817 1.987 3.041a1.724 1.724 0 00.403 2.577 1.724 1.724 0 00.571 1.6c1.224 1.14.631 3.651-1.287 3.041a1.724 1.724 0 00-1.043 2.573 1.724 1.724 0 00-2.577.403c-1.14 1.224-3.651.631-3.041-1.287a1.724 1.724 0 00-2.573-1.043 1.724 1.724 0 00-1.6-.571c-1.92.39-3.127-1.817-1.987-3.041a1.724 1.724 0 00-.403-2.577 1.724 1.724 0 00-.571-1.6c-1.224-1.14-.631-3.651 1.287-3.041a1.724 1.724 0 001.043-2.573A1.724 1.724 0 0010.325 4.317z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" /></svg>
                 </button>
-                {isAccountMenuOpen && (
+                <div ref={dropdownRef} className="relative">
+                  <button onClick={(e) => { e.stopPropagation(); setIsAccountMenuOpen(!isAccountMenuOpen); }} className="p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                  </button>
+                  {isAccountMenuOpen && (
                   <div className="absolute right-0 mt-3 w-72 glass-panel z-50 overflow-hidden flex flex-col animate-fade-in-up">
                     <div className="p-5 border-b border-theme-border bg-black/10">
                       <h4 className="text-sm font-bold text-theme-text truncate">{dashboardData?.user_name || "Student"}</h4>
@@ -677,8 +692,9 @@ function DashboardContent() {
               </div>
             </div>
           </div>
+        </div>
 
-          <div ref={chatContainerRef} className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+        <div ref={chatContainerRef} className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
             {chatHistory.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[85%] md:max-w-[75%] p-4 shadow-lg prose prose-sm ${msg.role === "user" ? "bg-theme-primary text-[var(--btn-text)] rounded-2xl rounded-tr-sm backdrop-blur-md shadow-xp-glow prose-invert prose-p:leading-relaxed" : "glass-panel !rounded-2xl !rounded-tl-sm prose-invert prose-p:leading-relaxed prose-a:text-theme-primary prose-strong:text-theme-primary"}`}>
@@ -889,42 +905,18 @@ function DashboardContent() {
         ))}
       </div>
 
-      {/* Settings Modal */}
-      {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity" onClick={() => setIsSettingsOpen(false)}>
-          <div className="glass-panel p-8 max-w-lg w-full relative overflow-hidden animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
-            <div className="relative z-10">
-              <h3 className="text-2xl font-bold text-theme-text mb-2">Data Sync Settings</h3>
-              <p className="text-sm text-theme-muted mb-6">Paste your university ICS links here to sync your dashboard.</p>
-              <div className="mb-6 p-4 glass-panel !rounded-xl !bg-black/20 shadow-inner">
-                <h4 className="text-xs font-bold text-theme-text uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <svg className="w-4 h-4 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                  Where to find these links
-                </h4>
-                <ul className="space-y-3 text-xs text-theme-muted leading-relaxed">
-                  <li><strong className="text-theme-primary">Timetable:</strong> Go to your university Timetable portal ➔ click <span className="text-theme-text">Subscribe / Export</span> ➔ copy the generated URL.</li>
-                  <li><strong className="text-theme-accent">Assignments:</strong> Go to the LMS Calendar (e.g., Canvas, Blackboard, Moodle) ➔ click <span className="text-theme-text">Calendar Feed</span> at the bottom right ➔ copy the URL.</li>
-                </ul>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-theme-primary uppercase tracking-wider mb-2">Timetable ICS Feed</label>
-                  <input type="text" value={timetableUrl} onChange={(e) => setTimetableUrl(e.target.value)} placeholder={dashboardData?.ui_settings?.timetable_placeholder || "https://timetable.your-uni.ac.uk/..."} className="w-full bg-black/40 border border-theme-border rounded-xl px-4 py-3 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-theme-accent uppercase tracking-wider mb-2">{dashboardData?.ui_settings?.lms_name || "LMS"} ICS Feed</label>
-                  <input type="text" value={canvasUrl} onChange={(e) => setCanvasUrl(e.target.value)} placeholder={dashboardData?.ui_settings?.lms_placeholder || "https://your-uni.instructure.com/..."} className="w-full bg-black/40 border border-theme-border rounded-xl px-4 py-3 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent transition-all shadow-inner" />
-                </div>
-              </div>
-              <div className="mt-8 flex justify-end items-center gap-3">
-                {saveSuccess && <div className="text-sm font-semibold text-green-500 flex items-center gap-2 mr-auto bg-green-500/10 px-3 py-1.5 rounded-lg border border-green-500/20"><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg> Links Saved</div>}
-                <button onClick={() => setIsSettingsOpen(false)} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:text-theme-text hover:bg-black/20 transition-colors">Cancel</button>
-                <button onClick={handleSaveSettings} disabled={isSavingSettings} className="px-5 py-2.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">{isSavingSettings ? "Saving..." : "Save Links"}</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        dashboardData={dashboardData}
+        timetableUrl={timetableUrl}
+        canvasUrl={canvasUrl}
+        setTimetableUrl={setTimetableUrl}
+        setCanvasUrl={setCanvasUrl}
+        onSave={handleSaveSettings}
+        isSavingSettings={isSavingSettings}
+        saveSuccess={saveSuccess}
+      />
 
       {/* Edit Profile Modal */}
       {isEditProfileOpen && (
@@ -934,11 +926,11 @@ function DashboardContent() {
             <div className="space-y-4 mb-8">
               <div>
                 <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("name") ? "text-red-500" : "text-theme-muted"}`}>Full Name</label>
-                <input type="text" value={editName} onChange={(e) => { setEditName(e.target.value); if (emptyFields.includes("name")) setEmptyFields(prev => prev.filter(f => f !== "name")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
+                <input type="text" value={editName} readOnly title="Name is parsed from your account and cannot be changed here." className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text opacity-80 cursor-not-allowed shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake" : "border-theme-border"}`} />
               </div>
               <div>
                 <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${isEmailErrorState ? "text-red-500" : "text-theme-muted"}`}>Email Address</label>
-                <input type="email" value={editEmail} onChange={(e) => { setEditEmail(e.target.value); if (emptyFields.includes("email")) setEmptyFields(prev => prev.filter(f => f !== "email")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary focus:ring-1 focus:ring-theme-primary"}`} />
+                <input type="email" value={editEmail} readOnly title="Email is parsed from your account and cannot be changed here." className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text opacity-80 cursor-not-allowed shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake" : "border-theme-border"}`} />
                 {isEmailErrorState && <p className="mt-2 text-xs text-red-500 font-medium">Use an email ending in .ac.uk.</p>}
               </div>
               <div>
