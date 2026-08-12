@@ -26,7 +26,10 @@ function ChallengeArenaContent() {
   const searchParams = useSearchParams();
   
   const moduleName = searchParams.get("module") || "General Studies";
-  const topics = searchParams.get("topics")?.split(",") || ["Core Concepts"];
+  
+  // FIX: Grab the raw string here to prevent infinite re-renders in useEffect
+  const rawTopics = searchParams.get("topics"); 
+  
   const difficulty = (searchParams.get("diff") || "medium") as keyof typeof DIFFICULTY_SETTINGS;
   const config = DIFFICULTY_SETTINGS[difficulty];
   
@@ -46,6 +49,9 @@ function ChallengeArenaContent() {
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
+        // Parse the topics array inside the effect
+        const topicsArray = rawTopics?.split(",") || ["Core Concepts"];
+
         const today = new Date().toISOString().split('T')[0];
         const lastArenaDate = localStorage.getItem("flowstudy_arena_date");
         const arenaCount = parseInt(localStorage.getItem("flowstudy_arena_count") || "0");
@@ -53,6 +59,15 @@ function ChallengeArenaContent() {
         if (lastArenaDate === today && arenaCount >= MAX_DAILY_ARENAS) {
           throw new Error("DAILY_LIMIT");
         }
+
+        // --- Check session cache first to prevent reload API exhaustion ---
+        const cachedArena = sessionStorage.getItem("flowstudy_current_arena");
+        if (cachedArena) {
+          setQuestions(JSON.parse(cachedArena));
+          setIsLoading(false);
+          return; // Exit early, do not hit the API
+        }
+        // ------------------------------------------------------------------
 
         const token = localStorage.getItem("flowstudy_token");
         
@@ -64,7 +79,7 @@ function ChallengeArenaContent() {
           headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({
             module_name: moduleName,
-            topics: topics,
+            topics: topicsArray,
             question_count: 5,
             difficulty: difficulty,
             course: userData.course || "General Studies",
@@ -80,6 +95,11 @@ function ChallengeArenaContent() {
         
         const data = await res.json();
         setQuestions(data.questions);
+
+        // --- Save questions to cache after fetching ---
+        sessionStorage.setItem("flowstudy_current_arena", JSON.stringify(data.questions));
+        // ----------------------------------------------
+
         setIsLoading(false);
       } catch (err) {
         setError(err instanceof Error ? err.message : "An unknown error occurred.");
@@ -87,7 +107,9 @@ function ChallengeArenaContent() {
       }
     };
     fetchQuestions();
-  }, [moduleName, topics, difficulty]);
+    
+  // Depend on the raw string, not the split array
+  }, [moduleName, rawTopics, difficulty]); 
 
   // 2. Timer Logic
   useEffect(() => {
@@ -125,6 +147,10 @@ function ChallengeArenaContent() {
     } else {
       setIsFinished(true);
       
+      // --- Clear the cache because the challenge is successfully completed ---
+      sessionStorage.removeItem("flowstudy_current_arena");
+      // -----------------------------------------------------------------------
+
       const today = new Date().toISOString().split('T')[0];
       const lastDate = localStorage.getItem("flowstudy_arena_date");
       const currentCount = lastDate === today ? parseInt(localStorage.getItem("flowstudy_arena_count") || "0") : 0;
@@ -223,7 +249,16 @@ function ChallengeArenaContent() {
             <p className="text-sm text-theme-muted mb-8 leading-relaxed">Are you sure you want to leave the Arena? All current progress will be lost and no XP will be awarded.</p>
             <div className="flex gap-4">
               <button onClick={() => setShowExitWarning(false)} className="flex-1 py-3 glass-panel hover:brightness-110 text-theme-text font-bold transition-all active:scale-95">Stay</button>
-              <button onClick={() => router.push("/dashboard")} className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-colors active:scale-95">Flee</button>
+              <button 
+                onClick={() => {
+                  // --- Clear cache on flee ---
+                  sessionStorage.removeItem("flowstudy_current_arena");
+                  router.push("/dashboard");
+                }} 
+                className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-colors active:scale-95"
+              >
+                Flee
+              </button>
             </div>
           </div>
         </div>
