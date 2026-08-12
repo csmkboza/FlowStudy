@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
+import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
@@ -37,15 +38,34 @@ function MasterTimetableContent() {
   const router = useRouter();
 
   // Timetable State
-  const [events, setEvents] = useState<TimetableEvent[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [events, setEvents] = useState<TimetableEvent[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const cachedEvents = localStorage.getItem("flowstudy_timetable");
+      return cachedEvents ? JSON.parse(cachedEvents) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isLoading, setIsLoading] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return !localStorage.getItem("flowstudy_timetable");
+  });
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<TimetableEvent | null>(null);
   const [currentTimeOffset, setCurrentTimeOffset] = useState<number | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
 
   // Settings & Forms
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
+      return cachedDashboard ? JSON.parse(cachedDashboard) : null;
+    } catch {
+      return null;
+    }
+  });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
@@ -59,14 +79,26 @@ function MasterTimetableContent() {
     if (hasFetched.current) return;
     hasFetched.current = true;
 
-    // Fast SWR Load from Cache
-    const cachedEvents = localStorage.getItem("flowstudy_timetable");
-    if (cachedEvents) {
+    const fetchDashboardData = async () => {
+      const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
+      if (!token) return;
+
       try {
-        setEvents(JSON.parse(cachedEvents));
-        setIsLoading(false);
-      } catch(e) {}
-    }
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/`, {
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const data = (await response.json()) as DashboardData;
+        setDashboardData(data);
+        localStorage.setItem("flowstudy_dashboard", JSON.stringify(data));
+      } catch (err) {
+        console.error("Failed to load dashboard settings", err);
+      }
+    };
 
     const fetchLiveTimetable = async () => {
       try {
@@ -87,7 +119,6 @@ function MasterTimetableContent() {
 
         const data = await response.json();
 
-        // Cache fresh data and update UI
         localStorage.setItem("flowstudy_timetable", JSON.stringify(data));
         setEvents(data);
       } catch (err) {
@@ -97,6 +128,7 @@ function MasterTimetableContent() {
       }
     };
 
+    fetchDashboardData();
     fetchLiveTimetable();
   }, [router]);
 
@@ -177,6 +209,10 @@ function MasterTimetableContent() {
 
   // --- Handlers ---
   const handleSaveSettings = async () => {
+    if (!isValidIcsLink(timetableUrl) || !isValidIcsLink(canvasUrl)) {
+      return;
+    }
+
     setIsSavingSettings(true);
     setSaveSuccess(false);
 
@@ -460,56 +496,18 @@ function MasterTimetableContent() {
         </div>
       )}
 
-      {/* Data Sync Settings Modal */}
-      {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity" onClick={() => setIsSettingsOpen(false)}>
-          <div className="glass-panel p-8 max-w-lg w-full relative overflow-hidden animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
-            <div className="relative z-10">
-              <h3 className="text-2xl font-bold text-theme-text mb-2">Data Sync Settings</h3>
-              <p className="text-sm text-theme-muted mb-6">Paste your university ICS links here to sync your dashboard.</p>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-theme-primary uppercase tracking-wider mb-2">Timetable ICS Feed</label>
-                  <input
-                    type="text"
-                    value={timetableUrl}
-                    onChange={(e) => setTimetableUrl(e.target.value)}
-                    placeholder={dashboardData?.ui_settings?.timetable_placeholder || "https://timetable.your-uni.ac.uk/..."}
-                    className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-theme-accent uppercase tracking-wider mb-2">
-                    {dashboardData?.ui_settings?.lms_name || "LMS"} ICS Feed
-                  </label>
-                  <input
-                    type="text"
-                    value={canvasUrl}
-                    onChange={(e) => setCanvasUrl(e.target.value)}
-                    placeholder={dashboardData?.ui_settings?.lms_placeholder || "https://your-uni.instructure.com/..."}
-                    className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent transition-all shadow-inner"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-8 flex justify-end items-center gap-3">
-                {saveSuccess && (
-                  <div className="text-sm font-semibold text-green-500 flex items-center gap-2 mr-auto bg-green-500/10 px-3 py-1.5 rounded-lg border border-green-500/20">
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-                    Links Saved
-                  </div>
-                )}
-                <button onClick={() => setIsSettingsOpen(false)} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:text-theme-text hover:bg-white/5 transition-colors">Cancel</button>
-                <button onClick={handleSaveSettings} disabled={isSavingSettings} className="px-5 py-2.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">
-                  {isSavingSettings ? "Saving..." : "Save Links"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        dashboardData={dashboardData}
+        timetableUrl={timetableUrl}
+        canvasUrl={canvasUrl}
+        setTimetableUrl={setTimetableUrl}
+        setCanvasUrl={setCanvasUrl}
+        onSave={handleSaveSettings}
+        isSavingSettings={isSavingSettings}
+        saveSuccess={saveSuccess}
+      />
     </div>
   );
 }

@@ -1,0 +1,216 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Navbar from "../../components/Navbar";
+
+export default function FeedbackPage() {
+  const router = useRouter();
+  
+  // Form State
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [type, setType] = useState("General Feedback");
+  const [message, setMessage] = useState("");
+  
+  // Hidden Context State
+  const [course, setCourse] = useState("Unknown");
+  const [level, setLevel] = useState(0);
+  const [university, setUniversity] = useState("Unknown");
+  
+  // UI States
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState("");
+
+  // Fetch user data on mount to auto-fill form and grab context
+  useEffect(() => {
+    const fetchUserContext = async () => {
+      try {
+        const token = localStorage.getItem("flowstudy_token");
+        if (!token) return;
+
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, {
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          // Auto-fill visible fields
+          setName(data.name || "");
+          setEmail(data.email || "");
+          // Store hidden academic context
+          setCourse(data.course || "Unknown");
+          setLevel(data.level || 0);
+          setUniversity(data.university_name || "Unknown");
+        }
+      } catch (err) {
+        console.error("Failed to load user context for feedback", err);
+      }
+    };
+
+    fetchUserContext();
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setError("");
+
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          email,
+          type,
+          message,
+          course,
+          level,
+          university
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error("Failed to send feedback. Please try again later.");
+      }
+
+      setIsSuccess(true);
+      
+      setTimeout(() => {
+        router.push("/dashboard");
+      }, 2000);
+
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An unknown error occurred.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-theme-main text-theme-text flex flex-col relative overflow-hidden transition-colors duration-500">
+      <div className="theme-effect-bg"></div>
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-theme-primary/5 rounded-full blur-[150px] pointer-events-none -z-10"></div>
+
+      {/* --- ADDED NAVBAR HERE --- */}
+      <Navbar />
+
+      <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 max-w-3xl mx-auto w-full py-10 relative z-10">
+        <div className="text-center mb-10 animate-fade-in-up">
+          <h1 className="text-4xl md:text-5xl font-extrabold tracking-wide text-theme-text mb-4 drop-shadow-md">
+            Developer <span className="text-theme-primary">Feedback</span>
+          </h1>
+          <p className="text-theme-muted font-medium text-lg">
+            Help shape the future of the platform. Report bugs, request features, or share your thoughts.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="w-full glass-panel p-8 md:p-10 animate-fade-in-up shadow-2xl relative overflow-hidden">
+          
+          {isSuccess && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-theme-main/90 backdrop-blur-sm animate-fade-in-up">
+              <div className="w-16 h-16 bg-green-500/20 text-green-500 rounded-full flex items-center justify-center mb-4 border border-green-500/50">
+                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
+              </div>
+              <h2 className="text-2xl font-bold text-theme-text">Transmission Successful</h2>
+              <p className="text-theme-muted mt-2">Returning to Command Center...</p>
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/50 text-red-500 rounded-xl text-center font-medium">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label htmlFor="name" className="block text-sm font-bold text-theme-muted mb-2 uppercase tracking-wider">
+                Your Name
+              </label>
+              <input
+                id="name"
+                type="text"
+                required
+                value={name}
+                readOnly
+                title="Name is parsed from your account and cannot be changed here."
+                disabled={isSubmitting}
+                className="w-full bg-theme-main/50 border border-theme-border rounded-xl px-4 py-3 text-theme-text opacity-80 cursor-not-allowed transition-all disabled:opacity-50"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="email" className="block text-sm font-bold text-theme-muted mb-2 uppercase tracking-wider">
+                Email Address
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                readOnly
+                title="Email is parsed from your account and cannot be changed here."
+                disabled={isSubmitting}
+                className="w-full bg-theme-main/50 border border-theme-border rounded-xl px-4 py-3 text-theme-text opacity-80 cursor-not-allowed transition-all disabled:opacity-50"
+              />
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <label htmlFor="type" className="block text-sm font-bold text-theme-muted mb-2 uppercase tracking-wider">
+              Feedback Type
+            </label>
+            <select
+              id="type"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full bg-theme-main/50 border border-theme-border rounded-xl px-4 py-3 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all appearance-none disabled:opacity-50"
+            >
+              <option value="General Feedback">General Feedback</option>
+              <option value="Bug Report">Bug Report</option>
+              <option value="Feature Request">Feature Request</option>
+              <option value="Module Correction">Module/Content Correction</option>
+            </select>
+          </div>
+
+          <div className="mb-8">
+            <label htmlFor="message" className="block text-sm font-bold text-theme-muted mb-2 uppercase tracking-wider">
+              Message
+            </label>
+            <textarea
+              id="message"
+              required
+              rows={5}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full bg-theme-main/50 border border-theme-border rounded-xl px-4 py-3 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all resize-none disabled:opacity-50"
+              placeholder="Describe your issue or idea in detail..."
+            ></textarea>
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full py-4 rounded-theme font-bold text-[var(--btn-text)] bg-theme-primary hover:opacity-90 transition-all shadow-xp-glow active:scale-[0.98] text-lg flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+          >
+            {isSubmitting ? (
+              <div className="w-6 h-6 border-2 border-[var(--btn-text)] border-t-transparent rounded-full animate-spin"></div>
+            ) : (
+              <>
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+                Send to Developer
+              </>
+            )}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
