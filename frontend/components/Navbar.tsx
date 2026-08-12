@@ -199,7 +199,7 @@ export default function Navbar() {
               <>
                 {pathname !== "/dashboard" && (
                   <Link href="/dashboard" onClick={(e) => handleSmoothScroll(e, "/dashboard")} className="hidden md:flex items-center gap-2 px-5 py-2.5 text-sm font-bold glass-panel hover:brightness-110 text-theme-text transition-all hover:border-theme-primary/50 active:scale-95 !rounded-xl">
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg> Command Center
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg> Dashboard
                   </Link>
                 )}
 
