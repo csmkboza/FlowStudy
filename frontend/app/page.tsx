@@ -8,9 +8,6 @@ import Navbar from "../components/Navbar";
 
 const ThemeModal = dynamic(() => import('../components/ThemeModal'), { ssr: false });
 
-export const experimental_ppr = true;
-
-// Extracted dynamic/interactive feature grid wrapped for suspense streaming demonstration
 function FeatureGrid() {
   return (
     <section className="mt-24 md:mt-40 grid grid-cols-1 md:grid-cols-3 gap-6 text-left relative z-20">
