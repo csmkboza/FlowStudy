@@ -1,20 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, memo } from "react";
 import dynamic from "next/dynamic";
 import { LANDING_FEATURES } from "../lib/constants";
 import Navbar from "../components/Navbar";
 
 const ThemeModal = dynamic(() => import('../components/ThemeModal'), { ssr: false });
 
-function FeatureGrid() {
+const FeatureGrid = memo(function FeatureGrid() {
   return (
     <section className="mt-24 md:mt-40 grid grid-cols-1 md:grid-cols-3 gap-6 text-left relative z-20">
       {LANDING_FEATURES.map((feature, i) => (
         <div
           key={feature.title}
-          // Swapped from JS-dependent classes to your pure CSS animation class
           className="animate-fade-in-up glass-panel p-8 hover:-translate-y-2 group active:scale-[0.98] hover:shadow-xp-glow hover:border-theme-primary/50 transition-all duration-300"
           style={{ animationDelay: `${(i + 1) * 150}ms` }}
         >
@@ -27,11 +26,15 @@ function FeatureGrid() {
       ))}
     </section>
   );
-}
+});
 
 export default function HomePage() {
   const [isClient, setIsClient] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  
+  // State to manage the smooth fade-in of the cursor blob
+  const [blobOpacity, setBlobOpacity] = useState(0);
+
   const blobRef = useRef<HTMLDivElement | null>(null);
   const targetPos = useRef({ x: 0, y: 0 });
   const currentPos = useRef({ x: 0, y: 0 });
@@ -48,11 +51,22 @@ export default function HomePage() {
     const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
     setCurrentTheme(activeTheme);
     document.documentElement.setAttribute('data-theme', activeTheme);
+  }, []);
+
+  useEffect(() => {
+    if (!isClient) return;
+
+    let isFirstMove = true;
 
     const onMove = (ev: MouseEvent) => {
       targetPos.current.x = ev.clientX;
       targetPos.current.y = ev.clientY;
-      if (blobRef.current) blobRef.current.style.opacity = '0.35';
+
+      // Smoothly trigger the fade-in on the first mouse movement
+      if (isFirstMove) {
+        setBlobOpacity(0.35);
+        isFirstMove = false;
+      }
     };
 
     window.addEventListener("mousemove", onMove);
@@ -77,13 +91,19 @@ export default function HomePage() {
       rafRef.current = requestAnimationFrame(animate);
     };
 
+    // Center the blob initially so it doesn't fly in from the top left
+    if (typeof window !== "undefined") {
+      targetPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      currentPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    }
+
     rafRef.current = requestAnimationFrame(animate);
 
     return () => {
       window.removeEventListener("mousemove", onMove);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, []);
+  }, [isClient]);
 
   const handleSaveTheme = () => {
     localStorage.setItem('flowstudy_theme', currentTheme);
@@ -103,9 +123,9 @@ export default function HomePage() {
             borderRadius: '50%',
             background: 'radial-gradient(ellipse at center, var(--primary-color) 0%, transparent 60%)',
             filter: 'blur(80px)',
-            transform: 'translate3d(-9999px,-9999px,0)',
-            opacity: 0,
-            transition: 'opacity 300ms ease',
+            /* Start hidden, but use React state to trigger CSS transition */
+            opacity: blobOpacity,
+            transition: 'opacity 1s ease-in-out',
             willChange: 'transform',
           }}
         />
