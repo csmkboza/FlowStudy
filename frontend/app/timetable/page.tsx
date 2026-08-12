@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
 
@@ -33,7 +33,8 @@ type DashboardData = {
   ui_settings?: DashboardUiSettings;
 };
 
-export default function MasterTimetablePage() {
+// 1. Rename your main component to MasterTimetableContent and remove the 'export default'
+function MasterTimetableContent() {
   const router = useRouter();
 
   // Timetable State
@@ -511,5 +512,24 @@ export default function MasterTimetablePage() {
         </div>
       )}
     </div>
+  );
+}
+
+// 2. Create a new default export at the bottom of the file
+export default function MasterTimetablePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-screen overflow-hidden bg-theme-main text-theme-text flex items-center justify-center relative">
+          <div className="theme-effect-bg"></div>
+          <div className="relative flex items-center justify-center">
+             <div className="absolute inset-0 rounded-full bg-theme-primary/20 blur-2xl animate-pulse"></div>
+             <div className="w-14 h-14 rounded-full border-4 border-theme-primary/25 border-t-theme-primary animate-spin shadow-xp-glow"></div>
+          </div>
+        </div>
+      }
+    >
+      <MasterTimetableContent />
+    </Suspense>
   );
 }
