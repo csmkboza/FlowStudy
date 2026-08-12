@@ -31,8 +31,6 @@ const FeatureGrid = memo(function FeatureGrid() {
 export default function HomePage() {
   const [isClient, setIsClient] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  
-  // State to manage the smooth fade-in of the cursor blob
   const [blobOpacity, setBlobOpacity] = useState(0);
 
   const blobRef = useRef<HTMLDivElement | null>(null);
@@ -56,47 +54,48 @@ export default function HomePage() {
   useEffect(() => {
     if (!isClient) return;
 
+    // PERFORMANCE FIX: Only run cursor tracking on devices with a physical mouse
+    const hasMouse = window.matchMedia("(pointer: fine)").matches;
+    if (!hasMouse) return;
+
     let isFirstMove = true;
 
     const onMove = (ev: MouseEvent) => {
       targetPos.current.x = ev.clientX;
       targetPos.current.y = ev.clientY;
 
-      // Smoothly trigger the fade-in on the first mouse movement
       if (isFirstMove) {
         setBlobOpacity(0.35);
         isFirstMove = false;
       }
     };
 
-    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mousemove", onMove, { passive: true });
     const lerp = (a: number, b: number, n: number) => (1 - n) * a + n * b;
 
     const animate = () => {
       const cur = currentPos.current;
       const tgt = targetPos.current;
 
-      cur.x = lerp(cur.x, tgt.x, 0.14);
-      cur.y = lerp(cur.y, tgt.y, 0.14);
+      // Only calculate if the mouse has actually moved to save CPU cycles
+      if (Math.abs(tgt.x - cur.x) > 0.1 || Math.abs(tgt.y - cur.y) > 0.1) {
+        cur.x = lerp(cur.x, tgt.x, 0.14);
+        cur.y = lerp(cur.y, tgt.y, 0.14);
 
-      const el = blobRef.current;
-      if (el) {
-        const w = el.offsetWidth;
-        const h = el.offsetHeight;
-        const x = cur.x - w / 2;
-        const y = cur.y - h / 2;
-        el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        const el = blobRef.current;
+        if (el) {
+          const w = el.offsetWidth;
+          const h = el.offsetHeight;
+          el.style.transform = `translate3d(${cur.x - w / 2}px, ${cur.y - h / 2}px, 0)`;
+        }
       }
 
       rafRef.current = requestAnimationFrame(animate);
     };
 
-    // Center the blob initially so it doesn't fly in from the top left
-    if (typeof window !== "undefined") {
-      targetPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-      currentPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    }
-
+    targetPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    currentPos.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    
     rafRef.current = requestAnimationFrame(animate);
 
     return () => {
@@ -123,7 +122,6 @@ export default function HomePage() {
             borderRadius: '50%',
             background: 'radial-gradient(ellipse at center, var(--primary-color) 0%, transparent 60%)',
             filter: 'blur(80px)',
-            /* Start hidden, but use React state to trigger CSS transition */
             opacity: blobOpacity,
             transition: 'opacity 1s ease-in-out',
             willChange: 'transform',
@@ -185,7 +183,6 @@ export default function HomePage() {
         </footer>
       </main>
 
-      {/* Floating Theme Toggle (Bottom Left) */}
       <button
         onClick={() => setIsThemeModalOpen(true)}
         className="fixed bottom-6 left-6 z-[60] p-3 md:p-4 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary !rounded-full shadow-2xl active:scale-95 group flex items-center gap-3 animate-fade-in-up"

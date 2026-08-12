@@ -185,9 +185,9 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  /* Apply the fade-in animation: wait 1.5s, then fade in over 2s */
-  animation: ambientFadeIn 2s ease-in-out 1.5s both;
+  animation: ambientFadeIn 0.5s ease-out 0.1s both;
   transition: opacity 0.5s ease;
+  will-change: opacity;
 }
 
 /* 1. Fluid Gradients & Grid */
