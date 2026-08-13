@@ -7,7 +7,7 @@ import Navbar from "../../components/Navbar";
 declare global {
   interface Window {
     turnstile?: {
-      render: (selector: string, options: { sitekey: string; callback: (token: string) => void }) => string;
+      render: (selector: string, options: Record<string, unknown>) => string;
       reset: (widgetId: string) => void;
     };
   }
@@ -36,7 +36,6 @@ export default function FeedbackPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  // Fetch user data on mount to auto-fill form and grab context
   useEffect(() => {
     const fetchUserContext = async () => {
       try {
@@ -63,13 +62,8 @@ export default function FeedbackPage() {
     fetchUserContext();
   }, []);
 
-  // Load Cloudflare Turnstile script and render widget
   useEffect(() => {
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-    
-    if (!siteKey) {
-      console.warn("Turnstile Site Key is missing from .env! Falling back to Cloudflare test key.");
-    }
 
     if (!document.getElementById("cloudflare-turnstile-script")) {
       const script = document.createElement("script");
@@ -94,9 +88,10 @@ export default function FeedbackPage() {
         try {
           window.turnstile.render("#turnstile-widget", {
             sitekey: siteKey || "1x00000000000000000000AA",
+            theme: "dark",
             callback: (tk: string) => {
               setToken(tk);
-              setError("");
+              setError(""); 
             },
           });
           isRendered = true;
@@ -122,7 +117,8 @@ export default function FeedbackPage() {
     }
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/feedback`, {
+      // Path standardized to include /api/v1
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -140,7 +136,15 @@ export default function FeedbackPage() {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        throw new Error(errData?.detail || "Failed to send feedback. Please try again later.");
+        let detailText = "Failed to send feedback. Please try again later.";
+        
+        if (Array.isArray(errData?.detail)) {
+          detailText = errData.detail.map((item: { msg: string }) => item.msg).join(" ");
+        } else if (typeof errData?.detail === "string") {
+          detailText = errData.detail;
+        }
+
+        throw new Error(detailText);
       }
 
       setIsSuccess(true);
@@ -175,7 +179,7 @@ export default function FeedbackPage() {
 
         <form onSubmit={handleSubmit} className="w-full glass-panel p-8 md:p-10 animate-fade-in-up shadow-2xl relative overflow-hidden">
           
-          {/* Honeypot field */}
+          {/* Honeypot Field */}
           <div aria-hidden="true" style={{ opacity: 0, position: "absolute", top: 0, left: 0, height: 0, width: 0, zIndex: -1, pointerEvents: "none" }}>
             <label htmlFor="website_hp">Leave this field blank</label>
             <input
@@ -257,13 +261,15 @@ export default function FeedbackPage() {
             </select>
           </div>
 
-          <div className="mb-6">
+          <div className="mb-8">
             <label htmlFor="message" className="block text-sm font-bold text-theme-muted mb-2 uppercase tracking-wider">
               Message
             </label>
             <textarea
               id="message"
               required
+              minLength={5}
+              maxLength={2000}
               rows={5}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
@@ -273,9 +279,11 @@ export default function FeedbackPage() {
             ></textarea>
           </div>
 
-          {/* Cloudflare Turnstile Widget Container */}
-          <div className="mb-6 flex justify-center">
-            <div id="turnstile-widget"></div>
+          {/* Styled Cloudflare Turnstile Wrapper */}
+          <div className="mb-8 flex justify-center">
+            <div className="p-1.5 glass-panel !bg-black/20 !border-theme-border/50 rounded-2xl shadow-inner transition-opacity">
+              <div id="turnstile-widget"></div>
+            </div>
           </div>
 
           <button

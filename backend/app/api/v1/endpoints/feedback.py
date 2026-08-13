@@ -1,16 +1,19 @@
 import os
 import httpx
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from app.services.email import EmailService
 
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
 
 CLOUDFLARE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "")
 
 class FeedbackRequest(BaseModel):
-    name: str
-    email: str
+    name: str = Field(..., min_length=1, max_length=100)
+    email: EmailStr
     type: str
     message: str = Field(..., min_length=5, max_length=2000)
     course: str = "Unknown"
@@ -20,20 +23,23 @@ class FeedbackRequest(BaseModel):
     token: str                     
 
 @router.post("/feedback")
+@limiter.limit("5/minute")  
 async def submit_feedback(feedback: FeedbackRequest, request: Request, background_tasks: BackgroundTasks):
-    # Honeypot check
     if feedback.website_hp:
         return {"status": "success", "message": "Feedback queued for delivery."}
 
-    # Server-side Cloudflare Turnstile token validation
     try:
+        client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else None)
+        if client_ip and "," in client_ip:
+            client_ip = client_ip.split(",")[0].strip()
+
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 "https://challenges.cloudflare.com/turnstile/v0/siteverify",
                 data={
                     "secret": CLOUDFLARE_SECRET_KEY,
                     "response": feedback.token,
-                    "remoteip": request.client.host if request.client else None
+                    "remoteip": client_ip
                 },
                 timeout=5.0
             )
@@ -45,7 +51,6 @@ async def submit_feedback(feedback: FeedbackRequest, request: Request, backgroun
     except httpx.RequestError:
         raise HTTPException(status_code=503, detail="Security verification service is temporarily unavailable.")
 
-    # Queue asynchronous email task
     try:
         background_tasks.add_task(EmailService.send_feedback_email, feedback)
         return {"status": "success", "message": "Feedback queued for delivery."}
