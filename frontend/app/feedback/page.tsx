@@ -4,6 +4,15 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
 
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (selector: string, options: { sitekey: string; callback: (token: string) => void }) => string;
+      reset: (widgetId: string) => void;
+    };
+  }
+}
+
 export default function FeedbackPage() {
   const router = useRouter();
   
@@ -12,6 +21,10 @@ export default function FeedbackPage() {
   const [email, setEmail] = useState("");
   const [type, setType] = useState("General Feedback");
   const [message, setMessage] = useState("");
+  
+  // Anti-Bot States
+  const [websiteHp, setWebsiteHp] = useState("");
+  const [token, setToken] = useState("");
   
   // Hidden Context State
   const [course, setCourse] = useState("Unknown");
@@ -27,19 +40,17 @@ export default function FeedbackPage() {
   useEffect(() => {
     const fetchUserContext = async () => {
       try {
-        const token = localStorage.getItem("flowstudy_token");
-        if (!token) return;
+        const tokenVal = localStorage.getItem("flowstudy_token");
+        if (!tokenVal) return;
 
         const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, {
-          headers: { "Authorization": `Bearer ${token}` }
+          headers: { "Authorization": `Bearer ${tokenVal}` }
         });
 
         if (res.ok) {
           const data = await res.json();
-          // Auto-fill visible fields
           setName(data.name || "");
           setEmail(data.email || "");
-          // Store hidden academic context
           setCourse(data.course || "Unknown");
           setLevel(data.level || 0);
           setUniversityName(data.university_name || "Unknown");
@@ -52,10 +63,43 @@ export default function FeedbackPage() {
     fetchUserContext();
   }, []);
 
+  // Load Cloudflare Turnstile script and render widget
+  useEffect(() => {
+    if (!document.getElementById("cloudflare-turnstile-script")) {
+      const script = document.createElement("script");
+      script.id = "cloudflare-turnstile-script";
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+      script.async = true;
+      script.defer = true;
+      document.body.appendChild(script);
+    }
+
+    const interval = setInterval(() => {
+      if (window.turnstile && document.getElementById("turnstile-widget")) {
+        try {
+          window.turnstile.render("#turnstile-widget", {
+            sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "",
+            callback: (tk: string) => setToken(tk),
+          });
+          clearInterval(interval);
+        } catch {
+        }
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setError("");
+
+    if (!token) {
+      setError("Please complete the security verification challenge.");
+      setIsSubmitting(false);
+      return;
+    }
 
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback`, {
@@ -68,12 +112,15 @@ export default function FeedbackPage() {
           message,
           course,
           level,
-          university_name
+          university_name,
+          website_hp: websiteHp, 
+          token                  
         })
       });
 
       if (!res.ok) {
-        throw new Error("Failed to send feedback. Please try again later.");
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.detail || "Failed to send feedback. Please try again later.");
       }
 
       setIsSuccess(true);
@@ -108,6 +155,20 @@ export default function FeedbackPage() {
 
         <form onSubmit={handleSubmit} className="w-full glass-panel p-8 md:p-10 animate-fade-in-up shadow-2xl relative overflow-hidden">
           
+          {/* Honeypot field */}
+          <div aria-hidden="true" style={{ opacity: 0, position: "absolute", top: 0, left: 0, height: 0, width: 0, zIndex: -1, pointerEvents: "none" }}>
+            <label htmlFor="website_hp">Leave this field blank</label>
+            <input
+              id="website_hp"
+              type="text"
+              name="website_hp"
+              tabIndex={-1}
+              autoComplete="off"
+              value={websiteHp}
+              onChange={(e) => setWebsiteHp(e.target.value)}
+            />
+          </div>
+
           {isSuccess && (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-theme-main/90 backdrop-blur-sm animate-fade-in-up">
               <div className="w-16 h-16 bg-green-500/20 text-green-500 rounded-full flex items-center justify-center mb-4 border border-green-500/50">
@@ -176,7 +237,7 @@ export default function FeedbackPage() {
             </select>
           </div>
 
-          <div className="mb-8">
+          <div className="mb-6">
             <label htmlFor="message" className="block text-sm font-bold text-theme-muted mb-2 uppercase tracking-wider">
               Message
             </label>
@@ -190,6 +251,11 @@ export default function FeedbackPage() {
               className="w-full bg-theme-main/50 border border-theme-border rounded-xl px-4 py-3 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all resize-none disabled:opacity-50"
               placeholder="Describe your issue or idea in detail..."
             ></textarea>
+          </div>
+
+          {/* Cloudflare Turnstile Widget Container */}
+          <div className="mb-6 flex justify-center">
+            <div id="turnstile-widget"></div>
           </div>
 
           <button
