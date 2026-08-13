@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import SettingsModal, { isValidIcsLink } from "./SettingsModal";
 import { useFlowSound } from "../lib/FlowSoundContext";
 
-// Dynamically import the modal so it doesn't block the main thread on load
 const ThemeModal = dynamic(() => import('./ThemeModal'), { ssr: false });
 
 type NavbarProps = {
@@ -19,13 +18,10 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [mounted, setMounted] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState("default");
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [dashboardData, setDashboardData] = useState<Record<string, unknown> | null>(null);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
@@ -33,20 +29,23 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
 
   const { isPlaying, isMuted, volume, togglePlayback, toggleMute, setVolume, refreshStream } = useFlowSound();
 
-  useEffect(() => {
-    setMounted(true);
+  const isLoggedIn = useSyncExternalStore(
+    (callback) => {
+      window.addEventListener("storage", callback);
+      return () => window.removeEventListener("storage", callback);
+    },
+    () => (typeof window === "undefined" ? false : !!localStorage.getItem("flowstudy_token")),
+    () => false
+  );
 
-    const checkAuthStatus = () => {
-      setIsLoggedIn(!!localStorage.getItem("flowstudy_token"));
-    };
-
-    checkAuthStatus();
-    const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
-    setCurrentTheme(activeTheme);
-
-    window.addEventListener("storage", checkAuthStatus);
-    return () => window.removeEventListener("storage", checkAuthStatus);
-  }, [pathname]);
+  const currentTheme = useSyncExternalStore(
+    (callback) => {
+      window.addEventListener("storage", callback);
+      return () => window.removeEventListener("storage", callback);
+    },
+    () => (typeof window === "undefined" ? "default" : localStorage.getItem("flowstudy_theme") || "default"),
+    () => "default"
+  );
 
   const handleLogout = () => {
     localStorage.removeItem("flowstudy_token");
@@ -54,7 +53,6 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
     localStorage.removeItem("access_token");
     localStorage.removeItem("flowstudy_dashboard");
     sessionStorage.removeItem("flowstudy_triage_done");
-    setIsLoggedIn(false);
     setIsNavOpen(false);
     router.push("/login");
   };
@@ -79,13 +77,11 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
   };
 
   const handleOpenSettings = () => {
-    // If the parent (Dashboard) provided a handler, use theirs to prevent duplicate modals
     if (onOpenSettings) {
       onOpenSettings();
       return;
     }
 
-    // Otherwise, fallback to the Navbar's internal modal (for other pages)
     const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
     if (cachedDashboard) {
       try {
@@ -311,7 +307,8 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
         </div>
       </nav>
 
-      {mounted && isNavOpen && (
+      {/* Slide-Out Navigation Drawer */}
+      {isNavOpen && (
         <div className="fixed inset-0 z-[70] flex justify-start bg-black/60 backdrop-blur-sm transition-opacity" onClick={() => setIsNavOpen(false)}>
           <div className="w-72 h-full glass-panel !rounded-none !border-y-0 !border-l-0 p-6 relative flex flex-col animate-[slideIn_0.2s_ease-out]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-10">
@@ -378,13 +375,12 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
       {isThemeModalOpen && (
         <ThemeModal
           currentTheme={currentTheme}
-          setCurrentTheme={setCurrentTheme}
+          setCurrentTheme={async () => {}}
           handleSaveTheme={handleSaveTheme}
           closeModal={() => setIsThemeModalOpen(false)}
         />
       )}
 
-      {/* Only render Navbar's internal modal if it wasn't intercepted by a parent prop */}
       {!onOpenSettings && (
         <SettingsModal
           isOpen={isSettingsModalOpen}

@@ -9,7 +9,6 @@ import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
 import { showToast } from "../../components/GlobalToast";
 import { useFlowSound } from "../../lib/FlowSoundContext";
 
-// --- Types ---
 type CalendarEvent = { title: string; start_time: string; end_time?: string | null; location: string; };
 type DashboardAssignment = { id: number; title: string; module: string; deadline: string; };
 type DashboardUiSettings = { lms_name?: string; timetable_placeholder?: string; lms_placeholder?: string; };
@@ -50,16 +49,29 @@ function DashboardContent() {
   const searchParams = useSearchParams();
   
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const cached = localStorage.getItem("flowstudy_dashboard");
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
   
   const [isAuthChecking, setIsAuthChecking] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return !localStorage.getItem("flowstudy_dashboard");
+  });
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
   
   const [chatInput, setChatInput] = useState("");
-  const [chatHistory, setChatHistory] = useState<{ role: string, content: string }[]>([]);
+  const [chatHistory, setChatHistory] = useState<{ role: string, content: string }[]>([
+    { role: "ai", content: "Welcome to your command center. How can I help you dominate your schedule today?" }
+  ]);
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [aiStatus, setAiStatus] = useState<"online" | "overloaded" | "offline">("online");
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -92,14 +104,11 @@ function DashboardContent() {
   const [verificationCode, setVerificationCode] = useState("");
   const [otpError, setOtpError] = useState("");
   
-  // Arena State
   const [arenaConfig, setArenaConfig] = useState({ module: "", topics: "", diff: "medium", isCustomModule: false });
   const [availableModules, setAvailableModules] = useState<string[]>([]);
-  const [topicSuggestions, setTopicSuggestions] = useState<string[]>([]);
   const [showTopicSuggestions, setShowTopicSuggestions] = useState(false);
 
   const { isPlaying: isAudioPlaying, isMuted: isAudioMuted, volume: audioVolume, togglePlayback: toggleAudio, toggleMute: toggleAudioMute, setVolume: setAudioVolume, refreshStream } = useFlowSound();
-  const [isFlowSoundMenuOpen, setIsFlowSoundMenuOpen] = useState(false);
   
   const dropdownRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
@@ -131,7 +140,7 @@ function DashboardContent() {
   }, []);
 
   useEffect(() => {
-    if (!loading) { setLoadingMessageIndex(0); return; }
+    if (!loading) return;
     const intervalId = window.setInterval(() => {
       setLoadingMessageIndex((currentIndex) => (currentIndex + 1) % LOADING_MESSAGES.length);
     }, 1800);
@@ -158,11 +167,6 @@ function DashboardContent() {
   useEffect(() => {
     if (hasFetched.current) return;
     hasFetched.current = true;
-
-    const cachedData = localStorage.getItem("flowstudy_dashboard");
-    if (cachedData) {
-      try { setDashboardData(JSON.parse(cachedData)); setLoading(false); } catch(e) {}
-    }
 
     const fetchDashboard = async (token: string) => {
       try {
@@ -196,10 +200,7 @@ function DashboardContent() {
             const historyData = await historyResponse.json();
             const isSystemPrompt = data.triage_prompt && (data.triage_prompt.includes("RECENT CONVERSATION HISTORY") || data.triage_prompt.includes("DashboardData"));
             
-            // Hard gate for synced status
             const syncComplete = data.canvas_linked === true && data.timetable_linked === true;
-
-            // Determine if we should show triage (max once every 3 days)
             const lastTriageDate = localStorage.getItem("flowstudy_last_triage_date");
             const daysSinceTriage = lastTriageDate ? Math.floor((Date.now() - new Date(lastTriageDate).getTime()) / (1000 * 60 * 60 * 24)) : 999;
             const shouldShowTriage = daysSinceTriage >= 3;
@@ -254,15 +255,11 @@ function DashboardContent() {
     };
 
     fetchUserProfile();
-  }, [router]);
+  }, [router, lmsName]);
 
-  // --- Dynamic Arena Suggestions ---
-  useEffect(() => {
-    if (!arenaConfig.module || !dashboardData) {
-      setTopicSuggestions([]);
-      return;
-    }
-    
+  // Derived topic suggestions (no cascading setState in effect)
+  const topicSuggestions = (() => {
+    if (!arenaConfig.module || !dashboardData) return [];
     const mod = arenaConfig.module.toLowerCase();
     const suggestions = new Set<string>();
 
@@ -281,8 +278,8 @@ function DashboardContent() {
       }
     });
 
-    setTopicSuggestions(Array.from(suggestions));
-  }, [arenaConfig.module, dashboardData]);
+    return Array.from(suggestions);
+  })();
 
   const currentSearchTerm = arenaConfig.topics.split(',').pop()?.trim().toLowerCase() || "";
   const filteredTopics = topicSuggestions.filter(t => t.toLowerCase().includes(currentSearchTerm) && !arenaConfig.topics.toLowerCase().includes(t.toLowerCase()));
@@ -313,7 +310,6 @@ function DashboardContent() {
     const token = localStorage.getItem("flowstudy_token");
     if (!token) return;
 
-    // Optimistically clear frontend UI
     setChatHistory([{ role: "ai", content: "Conversation cleared. How can I help you dominate your schedule today?" }]);
     
     try {
@@ -322,9 +318,7 @@ function DashboardContent() {
         headers: { "Authorization": `Bearer ${token}` }
       });
       
-      // If unauthorized, clear local token and redirect to login
       if (res.status === 401) {
-        console.error("Clear chat failed: 401 Unauthorized");
         localStorage.removeItem("flowstudy_token");
         showToast("Session expired. Please sign in again.", "error");
         router.push("/login");
@@ -332,15 +326,13 @@ function DashboardContent() {
       }
 
       if (!res.ok) {
-        // Try to extract JSON error detail, fall back to text/status
         let detail = "";
         try {
           const json = await res.json();
           detail = json?.detail || JSON.stringify(json);
-        } catch (e) {
+        } catch {
           try { detail = await res.text(); } catch { detail = res.statusText; }
         }
-        console.error(`Failed to clear chat history on server (${res.status}):`, detail);
         showToast(`Server error: ${res.status} ${detail}`, "error");
         return;
       }
@@ -428,7 +420,7 @@ function DashboardContent() {
         }));
         showToast("Assignment marked as complete", "success");
       }
-    } catch (error) {
+    } catch {
       showToast("Failed to update assignment status", "error");
     }
   };
@@ -533,7 +525,7 @@ function DashboardContent() {
         });
         if (!profileResponse.ok) {
           const errorData = await profileResponse.json().catch(() => null);
-          const detailText = Array.isArray(errorData?.detail) ? errorData.detail.map((item: any) => item.msg).join(" ") : errorData?.detail || "Profile update failed";
+          const detailText = Array.isArray(errorData?.detail) ? errorData.detail.map((item: { msg: string }) => item.msg).join(" ") : errorData?.detail || "Profile update failed";
           if (String(detailText).toLowerCase().includes("email")) setEmptyFields(["email"]);
           throw new Error(detailText);
         }
@@ -622,13 +614,11 @@ function DashboardContent() {
     <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-20 lg:pb-20" onScroll={handleScroll}>
       <div className="theme-effect-bg"></div>
 
-      {/* Universal Global Navigation */}
       <Navbar 
         onOpenSettings={() => setIsSettingsOpen(true)} 
         syncRequired={dashboardData ? !(dashboardData.canvas_linked && dashboardData.timetable_linked) : false} 
       />
 
-      {/* GLOBAL DASHBOARD SECONDARY HEADER */}
       <header className={`w-full sticky top-0 z-40 mb-4 transition-all duration-500 ease-out bg-theme-main/90 backdrop-blur-xl border-b border-theme-border shadow-sm ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[120%] opacity-0 pointer-events-none"}`}>
         <div className="max-w-7xl mx-auto w-full px-6 py-4 flex justify-between items-center gap-6">
           <div className="flex items-center gap-4 shrink-0">
@@ -639,12 +629,12 @@ function DashboardContent() {
           </div>
 
           <div className="flex items-center gap-4">
-            <button onClick={() => setIsSettingsOpen(true)} className={`hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ${dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}>
+            <button onClick={() => setIsSettingsOpen(true)} className={`hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ${isSynced ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}>
               <span className="relative flex h-2 w-2">
-                {!(dashboardData?.canvas_linked && dashboardData?.timetable_linked) && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>}
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'bg-green-500' : 'bg-amber-500'}`}></span>
+                {!isSynced && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>}
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${isSynced ? 'bg-green-500' : 'bg-amber-500'}`}></span>
               </span>
-              {dashboardData?.canvas_linked && dashboardData?.timetable_linked ? 'Feeds Synced' : 'Sync Required'}
+              {isSynced ? 'Feeds Synced' : 'Sync Required'}
             </button>
             <button onClick={() => setShowArenaSetup(true)} className="px-4 py-2 bg-theme-primary text-[var(--btn-text)] text-sm font-bold rounded-theme shadow-xp-glow hover:opacity-90 active:scale-95 transition-all">
               Enter Arena
@@ -673,10 +663,7 @@ function DashboardContent() {
         </div>
       </header>
 
-      {/* Main Grid */}
       <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8 lg:h-[calc(100vh-8rem)] lg:min-h-[850px] z-10 px-4 md:px-8">
-        
-        {/* LEFT COLUMN: THE GLASS CHAT UI */}
         <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative h-[calc(100svh-6rem)] min-h-[600px] lg:h-auto lg:min-h-0">
           <div className="absolute top-0 left-0 right-0 h-1 bg-xp-gradient"></div>
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md z-10 flex justify-between items-center shrink-0">
@@ -699,7 +686,6 @@ function DashboardContent() {
                 {aiStatus === 'online' ? 'AI Online' : aiStatus === 'overloaded' ? 'AI Overloaded' : 'AI Offline'}
               </span>
 
-              {/* Account Menu */}
               <div className="flex items-center gap-2">
                 <div ref={dropdownRef} className="relative">
                   <button onClick={(e) => { e.stopPropagation(); setIsAccountMenuOpen(!isAccountMenuOpen); }} className="p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full">
@@ -787,7 +773,6 @@ function DashboardContent() {
           </div>
         </div>
 
-        {/* RIGHT COLUMN: STATS, CLASSES, DEADLINES */}
         <div className="flex flex-col gap-6 lg:h-full">
           <div className="glass-panel p-5 flex justify-around items-center text-center shrink-0">
             <div>
@@ -876,7 +861,6 @@ function DashboardContent() {
             </div>
           </div>
 
-          {/* Custom Lo-Fi Audio Player */}
           <div className="glass-panel p-5 shrink-0 flex flex-col justify-between relative overflow-hidden group">
             <div className="absolute top-0 left-0 w-1 h-full bg-theme-primary opacity-75"></div>
 
@@ -889,7 +873,6 @@ function DashboardContent() {
                 <p className="text-[10px] text-theme-muted uppercase tracking-wider font-semibold mt-0.5">24/7 Lo-Fi Beats</p>
               </div>
 
-              {/* Pulsing visualizer when playing */}
               <div className="flex items-end gap-1 h-4">
                 <span className={`w-1 bg-theme-primary rounded-t-sm transition-all duration-300 ${isAudioPlaying ? 'h-full animate-[bounce_1s_infinite]' : 'h-1'}`}></span>
                 <span className={`w-1 bg-theme-primary rounded-t-sm transition-all duration-300 ${isAudioPlaying ? 'h-2/3 animate-[bounce_1s_infinite_0.2s]' : 'h-1'}`}></span>
@@ -943,7 +926,6 @@ function DashboardContent() {
         </div>
       </div>
 
-      {/* Settings Modal */}
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -957,7 +939,6 @@ function DashboardContent() {
         saveSuccess={saveSuccess}
       />
 
-      {/* Edit Profile Modal */}
       {isEditProfileOpen && (
         <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-all duration-300 ${emptyFields.length > 0 ? 'bg-red-950/20' : ''}`} onClick={() => setIsEditProfileOpen(false)}>
           <div className="glass-panel p-8 max-w-sm w-full relative animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
@@ -995,7 +976,6 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* Delete Account Modal */}
       {isDeleteAccountOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity" onClick={() => setIsDeleteAccountOpen(false)}>
           <div className="glass-panel !border-red-500/30 p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
@@ -1010,7 +990,6 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* Action OTP Verification Modal */}
       {isOtpModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity" onClick={() => { setIsOtpModalOpen(false); setVerificationCode(""); }}>
           <div className="glass-panel p-8 max-w-sm w-full relative animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
@@ -1028,7 +1007,6 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* Arena Setup Modal */}
       {showArenaSetup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4" onClick={() => setShowArenaSetup(false)}>
           <div className="glass-panel p-8 w-full max-w-md animate-fade-in-up overflow-visible" onClick={e => e.stopPropagation()}>
@@ -1068,7 +1046,6 @@ function DashboardContent() {
                   onBlur={() => setTimeout(() => setShowTopicSuggestions(false), 200)}
                 />
 
-                {/* Topic Auto-Suggestions Dropdown */}
                 {showTopicSuggestions && filteredTopics.length > 0 && (
                   <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar border border-theme-border rounded-xl p-2 bg-theme-panel backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
                     <div className="px-3 py-1.5 text-[10px] font-bold text-theme-primary uppercase tracking-wider">
@@ -1100,7 +1077,6 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* Rank Progression Modal */}
       {showRankModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4" onClick={() => setShowRankModal(false)}>
           <div className="glass-panel p-8 w-full max-w-sm animate-fade-in-up" onClick={e => e.stopPropagation()}>
