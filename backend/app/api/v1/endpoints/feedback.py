@@ -19,7 +19,7 @@ class FeedbackRequest(BaseModel):
     website_hp: str | None = None  
     token: str                     
 
-@router.post("/api/v1/feedback")
+@router.post("/feedback")
 async def submit_feedback(feedback: FeedbackRequest, request: Request, background_tasks: BackgroundTasks):
     # Honeypot check
     if feedback.website_hp:

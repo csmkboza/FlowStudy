@@ -65,6 +65,12 @@ export default function FeedbackPage() {
 
   // Load Cloudflare Turnstile script and render widget
   useEffect(() => {
+    const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    
+    if (!siteKey) {
+      console.warn("Turnstile Site Key is missing from .env! Falling back to Cloudflare test key.");
+    }
+
     if (!document.getElementById("cloudflare-turnstile-script")) {
       const script = document.createElement("script");
       script.id = "cloudflare-turnstile-script";
@@ -74,15 +80,29 @@ export default function FeedbackPage() {
       document.body.appendChild(script);
     }
 
+    let isRendered = false;
+
     const interval = setInterval(() => {
-      if (window.turnstile && document.getElementById("turnstile-widget")) {
+      const widgetContainer = document.getElementById("turnstile-widget");
+      
+      if (window.turnstile && widgetContainer && !isRendered) {
+        if (widgetContainer.innerHTML !== "") {
+          clearInterval(interval);
+          return;
+        }
+        
         try {
           window.turnstile.render("#turnstile-widget", {
-            sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "",
-            callback: (tk: string) => setToken(tk),
+            sitekey: siteKey || "1x00000000000000000000AA",
+            callback: (tk: string) => {
+              setToken(tk);
+              setError("");
+            },
           });
+          isRendered = true;
           clearInterval(interval);
-        } catch {
+        } catch (e) {
+          console.error("Turnstile failed to render:", e);
         }
       }
     }, 100);
@@ -102,7 +122,7 @@ export default function FeedbackPage() {
     }
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
