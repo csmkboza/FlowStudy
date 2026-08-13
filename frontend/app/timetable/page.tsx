@@ -4,19 +4,19 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
+import { showToast } from "../../components/GlobalToast";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
 const ROW_HEIGHT = 80;
 
-// --- Strict Types ---
 type TimetableEvent = {
   id: string;
   title: string;
-  type: string; // e.g., "Lecture", "Lab", "Seminar"
-  date: string; // YYYY-MM-DD
-  startTime: string; // HH:MM
-  endTime: string; // HH:MM
+  type: string;
+  date: string;
+  startTime: string;
+  endTime: string;
   location: string;
   professor: string;
 };
@@ -31,22 +31,41 @@ type DashboardData = {
   user_name?: string;
   user_email?: string;
   university_name?: string;
+  canvas_linked?: boolean;
+  timetable_linked?: boolean;
   ui_settings?: DashboardUiSettings;
 };
 
 function MasterTimetableContent() {
   const router = useRouter();
 
-  // Timetable State (Safe SSR defaults to prevent hydration mismatch)
-  const [events, setEvents] = useState<TimetableEvent[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [events, setEvents] = useState<TimetableEvent[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const cached = localStorage.getItem("flowstudy_timetable");
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isLoading, setIsLoading] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return !localStorage.getItem("flowstudy_timetable");
+  });
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<TimetableEvent | null>(null);
   const [currentTimeOffset, setCurrentTimeOffset] = useState<number | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
 
-  // Settings & Forms
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const cached = localStorage.getItem("flowstudy_dashboard");
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
@@ -55,23 +74,7 @@ function MasterTimetableContent() {
 
   const hasFetched = useRef(false);
 
-  // --- Mount Effect: Load Cache & Fetch Live Data ---
   useEffect(() => {
-    // Load local storage cache safely after mount
-    try {
-      const cachedEvents = localStorage.getItem("flowstudy_timetable");
-      if (cachedEvents) {
-        setEvents(JSON.parse(cachedEvents));
-        setIsLoading(false);
-      }
-      const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
-      if (cachedDashboard) {
-        setDashboardData(JSON.parse(cachedDashboard));
-      }
-    } catch (e) {
-      console.error("Failed to load local cache", e);
-    }
-
     if (hasFetched.current) return;
     hasFetched.current = true;
 
@@ -126,7 +129,6 @@ function MasterTimetableContent() {
     fetchLiveTimetable();
   }, [router]);
 
-  // --- Time Indicator Math ---
   useEffect(() => {
     const updateTimeLine = () => {
       const now = new Date();
@@ -148,7 +150,6 @@ function MasterTimetableContent() {
     return () => clearInterval(interval);
   }, [currentDate]);
 
-  // --- Helpers ---
   const getEventStyles = (startTime: string, endTime: string) => {
     const [startH, startM] = startTime.split(":").map(Number);
     const [endH, endM] = endTime.split(":").map(Number);
@@ -201,9 +202,15 @@ function MasterTimetableContent() {
   const monthDisplay = monday.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const timeLabels = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => START_HOUR + i);
 
-  // --- Handlers ---
+  const handleOpenSettings = () => {
+    setCanvasUrl(localStorage.getItem("flowstudy_canvas_ics_url") || "");
+    setTimetableUrl(localStorage.getItem("flowstudy_timetable_ics_url") || "");
+    setIsSettingsOpen(true);
+  };
+
   const handleSaveSettings = async () => {
     if (!isValidIcsLink(timetableUrl) || !isValidIcsLink(canvasUrl)) {
+      showToast("Please enter valid ICS feed URLs before saving.", "error");
       return;
     }
 
@@ -212,6 +219,8 @@ function MasterTimetableContent() {
 
     try {
       const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
+      if (!token) return;
+
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings/ics-links`, {
         method: "PATCH",
         headers: {
@@ -219,59 +228,82 @@ function MasterTimetableContent() {
           "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify({
-          canvas_ics_url: canvasUrl !== "" ? canvasUrl : null,
-          timetable_ics_url: timetableUrl !== "" ? timetableUrl : null
+          canvas_ics_url: canvasUrl.trim() !== "" ? canvasUrl.trim() : null,
+          timetable_ics_url: timetableUrl.trim() !== "" ? timetableUrl.trim() : null
         })
       });
 
       if (!response.ok) throw new Error("Failed to save links");
 
+      if (canvasUrl.trim()) localStorage.setItem("flowstudy_canvas_ics_url", canvasUrl.trim());
+      else localStorage.removeItem("flowstudy_canvas_ics_url");
+
+      if (timetableUrl.trim()) localStorage.setItem("flowstudy_timetable_ics_url", timetableUrl.trim());
+      else localStorage.removeItem("flowstudy_timetable_ics_url");
+
       setSaveSuccess(true);
+      showToast("Sync links saved successfully", "success");
+
+      setDashboardData((prev) => prev ? ({
+        ...prev,
+        canvas_linked: canvasUrl.trim() !== "" ? true : prev.canvas_linked,
+        timetable_linked: timetableUrl.trim() !== "" ? true : prev.timetable_linked
+      }) : null);
+
+      const timetableRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/timetable/live`, {
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+      if (timetableRes.ok) {
+        const liveData = await timetableRes.json();
+        localStorage.setItem("flowstudy_timetable", JSON.stringify(liveData));
+        setEvents(liveData);
+      }
+
       setTimeout(() => {
         setSaveSuccess(false);
         setIsSettingsOpen(false);
       }, 2000);
     } catch (err) {
-      console.error(err);
+      showToast(err instanceof Error ? err.message : "Failed to save links", "error");
     } finally {
       setIsSavingSettings(false);
     }
   };
 
+  const isSynced = Boolean(dashboardData?.canvas_linked && dashboardData?.timetable_linked);
+
   return (
     <div className="h-screen overflow-x-hidden overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
-
-      {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
-
-      {/* Decorative Glows */}
       <div className="absolute top-1/4 right-1/4 w-[600px] h-[600px] bg-theme-primary/5 rounded-full blur-[120px] pointer-events-none -z-10"></div>
 
-      {/* Universal Global Navigation */}
-      <Navbar />
+      <Navbar 
+        onOpenSettings={handleOpenSettings} 
+        syncRequired={dashboardData ? !isSynced : false} 
+      />
 
-      {/* Page Header & Pagination Controls */}
-      <header className="px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-theme-border bg-theme-panel/80 backdrop-blur-xl sticky top-0 z-40 shadow-lg">
+      <header className="px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-theme-border bg-theme-panel/85 backdrop-blur-xl sticky top-0 z-40 shadow-lg">
         <div className="flex items-center gap-4 w-full md:w-auto">
           <div>
             <h1 className="text-xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight">Master Timetable</h1>
             <p className="text-xs text-theme-muted font-medium">{monthDisplay}</p>
           </div>
           <button
-            onClick={() => setIsSettingsOpen(true)}
-            className="flex items-center gap-2 text-xs font-bold text-theme-muted hover:text-theme-text transition-colors ml-4 glass-panel px-3 py-1.5 shadow-sm active:scale-95 !rounded-lg"
+            onClick={handleOpenSettings}
+            className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ml-4 ${isSynced ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-            Sync Feeds
+            <span className="relative flex h-2 w-2">
+              {!isSynced && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>}
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${isSynced ? 'bg-green-500' : 'bg-amber-500'}`}></span>
+            </span>
+            {isSynced ? 'Feeds Synced' : 'Sync Required'}
           </button>
         </div>
 
-        {/* Pagination Controls */}
         <div className="flex items-center gap-2 bg-black/10 p-1.5 rounded-xl border border-theme-border shadow-inner">
           <button onClick={() => shiftWeek(-1)} className="p-2 text-theme-muted hover:text-theme-text hover:bg-white/5 rounded-lg transition-colors active:scale-95">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
           </button>
-          {/* Date Picker */}
           <input
             type="date"
             value={new Date(currentDate.getTime() - (currentDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0]}
@@ -289,7 +321,6 @@ function MasterTimetableContent() {
         </div>
       </header>
 
-      {/* Main Calendar Area */}
       <div className="p-4 relative animate-fade-in-up max-w-7xl mx-auto w-full pb-20">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-64 space-y-4">
@@ -302,7 +333,6 @@ function MasterTimetableContent() {
           </div>
         ) : (
           <>
-            {/* MOBILE LAYOUT: Vertical Stack (Visible only on small screens) */}
             <div className="flex lg:hidden flex-col gap-6">
               {weekDates.map(dayObj => {
                 const dayEvents = events
@@ -358,7 +388,6 @@ function MasterTimetableContent() {
               })}
             </div>
 
-            {/* DESKTOP LAYOUT: Traditional Grid (Visible only on lg+ screens) */}
             <div className="hidden lg:flex min-w-[800px] glass-panel overflow-hidden flex-col">
               <div className="flex border-b border-theme-border bg-black/10">
                 <div className="w-20 shrink-0 border-r border-theme-border"></div>
@@ -423,7 +452,6 @@ function MasterTimetableContent() {
         )}
       </div>
 
-      {/* Event Details Modal */}
       {selectedEvent && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity animate-fade-in-up"
@@ -506,13 +534,10 @@ export default function MasterTimetablePage() {
       fallback={
         <div className="h-screen overflow-hidden bg-theme-main relative">
           <div className="theme-effect-bg"></div>
-          
           <div className="h-20 w-full glass-panel !rounded-none !border-x-0 !border-t-0 opacity-50"></div>
-          
           <div className="px-6 py-4 mt-2">
             <div className="h-12 w-64 bg-theme-primary/20 rounded-lg animate-pulse"></div>
           </div>
-
           <div className="max-w-7xl mx-auto p-4 w-full mt-4">
             <div className="h-[600px] glass-panel rounded-2xl animate-pulse flex">
               <div className="w-20 border-r border-theme-border bg-black/10"></div>

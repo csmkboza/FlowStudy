@@ -76,6 +76,13 @@ export default function SettingsModal({
     onSave();
   };
 
+  const closeModal = () => {
+    resetModalState();
+    setTimetableUrl("");
+    setCanvasUrl("");
+    onClose();
+  };
+
   const handleBackdropClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (modalInteractionStartRef.current) {
       modalInteractionStartRef.current = false;
@@ -83,8 +90,7 @@ export default function SettingsModal({
     }
 
     if (event.target !== event.currentTarget) return;
-    resetModalState();
-    onClose();
+    closeModal();
   };
 
   const handleModalPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -162,7 +168,7 @@ export default function SettingsModal({
                 Links Saved
               </div>
             )}
-            <button onClick={() => { resetModalState(); onClose(); }} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:text-theme-text hover:bg-black/20 transition-colors">Cancel</button>
+            <button onClick={closeModal} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:text-theme-text hover:bg-black/20 transition-colors">Cancel</button>
             <button onClick={handleSave} disabled={isSavingSettings || !hasTextInput} className="px-5 py-2.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-95">
               {isSavingSettings ? "Saving..." : "Save Links"}
             </button>
