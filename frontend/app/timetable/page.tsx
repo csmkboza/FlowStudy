@@ -37,35 +37,16 @@ type DashboardData = {
 function MasterTimetableContent() {
   const router = useRouter();
 
-  // Timetable State
-  const [events, setEvents] = useState<TimetableEvent[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const cachedEvents = localStorage.getItem("flowstudy_timetable");
-      return cachedEvents ? JSON.parse(cachedEvents) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [isLoading, setIsLoading] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return !localStorage.getItem("flowstudy_timetable");
-  });
+  // Timetable State (Safe SSR defaults to prevent hydration mismatch)
+  const [events, setEvents] = useState<TimetableEvent[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<TimetableEvent | null>(null);
   const [currentTimeOffset, setCurrentTimeOffset] = useState<number | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
 
   // Settings & Forms
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
-      return cachedDashboard ? JSON.parse(cachedDashboard) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
@@ -74,8 +55,23 @@ function MasterTimetableContent() {
 
   const hasFetched = useRef(false);
 
-  // --- Fetch Data ---
+  // --- Mount Effect: Load Cache & Fetch Live Data ---
   useEffect(() => {
+    // Load local storage cache safely after mount
+    try {
+      const cachedEvents = localStorage.getItem("flowstudy_timetable");
+      if (cachedEvents) {
+        setEvents(JSON.parse(cachedEvents));
+        setIsLoading(false);
+      }
+      const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
+      if (cachedDashboard) {
+        setDashboardData(JSON.parse(cachedDashboard));
+      }
+    } catch (e) {
+      console.error("Failed to load local cache", e);
+    }
+
     if (hasFetched.current) return;
     hasFetched.current = true;
 
@@ -88,9 +84,7 @@ function MasterTimetableContent() {
           headers: { "Authorization": `Bearer ${token}` }
         });
 
-        if (!response.ok) {
-          return;
-        }
+        if (!response.ok) return;
 
         const data = (await response.json()) as DashboardData;
         setDashboardData(data);
@@ -313,11 +307,10 @@ function MasterTimetableContent() {
               {weekDates.map(dayObj => {
                 const dayEvents = events
                   .filter(e => e.date === dayObj.dateStr)
-                  .sort((a, b) => a.startTime.localeCompare(b.startTime)); // Sort chronologically
+                  .sort((a, b) => a.startTime.localeCompare(b.startTime));
 
                 return (
                   <div key={dayObj.dateStr} className={`glass-panel p-5 flex flex-col gap-4 relative overflow-hidden ${dayObj.isToday ? 'border-theme-primary/50 shadow-[0_0_15px_rgba(var(--primary-color),0.1)]' : ''}`}>
-                    {/* Today Highlight Line */}
                     {dayObj.isToday && <div className="absolute top-0 left-0 w-1 h-full bg-theme-primary"></div>}
                     
                     <div className="border-b border-theme-border pb-3 flex justify-between items-end">
@@ -367,7 +360,6 @@ function MasterTimetableContent() {
 
             {/* DESKTOP LAYOUT: Traditional Grid (Visible only on lg+ screens) */}
             <div className="hidden lg:flex min-w-[800px] glass-panel overflow-hidden flex-col">
-              {/* Day Headers with Dates */}
               <div className="flex border-b border-theme-border bg-black/10">
                 <div className="w-20 shrink-0 border-r border-theme-border"></div>
                 {weekDates.map(dayObj => (
@@ -382,7 +374,6 @@ function MasterTimetableContent() {
                 ))}
               </div>
 
-              {/* Grid Body */}
               <div className="flex relative bg-black/5">
                 <div className="w-20 shrink-0 border-r border-theme-border bg-black/10">
                   {timeLabels.map(hour => (
@@ -399,7 +390,6 @@ function MasterTimetableContent() {
                     ))}
                   </div>
 
-                  {/* Current Time Red Line */}
                   {currentTimeOffset !== null && weekDates.some(d => d.isToday) && (
                     <div className="absolute left-0 right-0 z-30 pointer-events-none flex items-center" style={{ top: `${currentTimeOffset}px`, transform: 'translateY(-50%)' }}>
                       <div className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_12px_rgba(239,68,68,1),0_0_20px_rgba(239,68,68,0.6)] -ml-[5px]"></div>
@@ -407,7 +397,6 @@ function MasterTimetableContent() {
                     </div>
                   )}
 
-                  {/* Vertical Columns & Events filtered by Date */}
                   {weekDates.map(dayObj => (
                     <div key={dayObj.dateStr} className={`flex-1 border-r border-theme-border last:border-r-0 relative z-20 ${dayObj.isToday ? 'bg-theme-primary/5' : ''}`}>
                       {events.filter(e => e.date === dayObj.dateStr).map(event => (
@@ -477,7 +466,6 @@ function MasterTimetableContent() {
                 </div>
               </div>
 
-              {/* Conditionally Render Instructor Block */}
               {!selectedEvent.professor.toLowerCase().includes("staff") && (
                 <div className="flex items-center gap-3 text-sm text-theme-text">
                   <div className="w-8 h-8 rounded-full bg-black/20 flex items-center justify-center text-theme-muted border border-theme-border">
@@ -519,20 +507,15 @@ export default function MasterTimetablePage() {
         <div className="h-screen overflow-hidden bg-theme-main relative">
           <div className="theme-effect-bg"></div>
           
-          {/* Mock Navbar Area */}
           <div className="h-20 w-full glass-panel !rounded-none !border-x-0 !border-t-0 opacity-50"></div>
           
-          {/* Mock Header Area */}
           <div className="px-6 py-4 mt-2">
             <div className="h-12 w-64 bg-theme-primary/20 rounded-lg animate-pulse"></div>
           </div>
 
-          {/* Mock Calendar Grid */}
           <div className="max-w-7xl mx-auto p-4 w-full mt-4">
             <div className="h-[600px] glass-panel rounded-2xl animate-pulse flex">
-              {/* Sidebar time column */}
               <div className="w-20 border-r border-theme-border bg-black/10"></div>
-              {/* Day columns */}
               <div className="flex-1 flex">
                 <div className="flex-1 border-r border-theme-border/50"></div>
                 <div className="flex-1 border-r border-theme-border/50"></div>
