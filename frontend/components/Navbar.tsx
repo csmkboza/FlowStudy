@@ -10,7 +10,12 @@ import { useFlowSound } from "../lib/FlowSoundContext";
 // Dynamically import the modal so it doesn't block the main thread on load
 const ThemeModal = dynamic(() => import('./ThemeModal'), { ssr: false });
 
-export default function Navbar() {
+type NavbarProps = {
+  onOpenSettings?: () => void;
+  syncRequired?: boolean;
+};
+
+export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {}) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -74,6 +79,13 @@ export default function Navbar() {
   };
 
   const handleOpenSettings = () => {
+    // If the parent (Dashboard) provided a handler, use theirs to prevent duplicate modals
+    if (onOpenSettings) {
+      onOpenSettings();
+      return;
+    }
+
+    // Otherwise, fallback to the Navbar's internal modal (for other pages)
     const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
     if (cachedDashboard) {
       try {
@@ -220,7 +232,6 @@ export default function Navbar() {
         <div className="flex items-center gap-4 sm:gap-5">
           <div className="hidden lg:flex items-center gap-4 mr-1 px-4 py-2 rounded-full bg-theme-text/5 border border-theme-text/10 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.18)] ring-1 ring-theme-text/5">
 
-            {/* GitHub Link with Native Hover Tooltip */}
             <a
               href="https://github.com/csmkboza/"
               target="_blank"
@@ -236,7 +247,6 @@ export default function Navbar() {
 
             <span className="text-theme-muted/50 text-sm font-medium select-none px-0.5">|</span>
 
-            {/* LinkedIn Link with Native Hover Tooltip */}
             <a
               href="https://www.linkedin.com/in/kgbozan"
               target="_blank"
@@ -265,7 +275,6 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                {/* Mobile-only Play Button on Home Page */}
                 {pathname === "/" && (
                   <button
                     onClick={togglePlayback}
@@ -281,24 +290,27 @@ export default function Navbar() {
                   </button>
                 )}
 
-                <button onClick={handleOpenSettings} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Open Settings" title="Settings">
+                <button onClick={handleOpenSettings} className="relative p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Open Settings" title="Settings">
+                  {syncRequired && (
+                    <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                    </span>
+                  )}
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><circle cx="12" cy="12" r="3" /></svg>
                 </button>
 
-                {/* Appearance Button */}
                 {!(isLoggedIn && pathname === "/") && (
                   <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Customize Appearance" title="Customize Appearance">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
                   </button>
                 )}
-
               </>
             )}
           </div>
         </div>
       </nav>
 
-      {/* Slide-Out Navigation Drawer */}
       {mounted && isNavOpen && (
         <div className="fixed inset-0 z-[70] flex justify-start bg-black/60 backdrop-blur-sm transition-opacity" onClick={() => setIsNavOpen(false)}>
           <div className="w-72 h-full glass-panel !rounded-none !border-y-0 !border-l-0 p-6 relative flex flex-col animate-[slideIn_0.2s_ease-out]" onClick={(e) => e.stopPropagation()}>
@@ -314,6 +326,7 @@ export default function Navbar() {
                 { path: "/dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6", label: "Dashboard" },
                 { path: "/assignments", icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01", label: "Kanban Board" },
                 { path: "/timetable", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z", label: "Master Timetable" },
+                { path: "/focus", icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z", label: "Focus Mode" },
                 { path: "/about", icon: "M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z", label: "About FlowStudy" },
                 { path: "/feedback", icon: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z", label: "Developer Feedback" }
               ].map((link) => {
@@ -362,7 +375,6 @@ export default function Navbar() {
         </div>
       )}
 
-      {/* RENDER THE DYNAMICALLY IMPORTED MODAL */}
       {isThemeModalOpen && (
         <ThemeModal
           currentTheme={currentTheme}
@@ -372,18 +384,21 @@ export default function Navbar() {
         />
       )}
 
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-        dashboardData={dashboardData}
-        timetableUrl={timetableUrl}
-        canvasUrl={canvasUrl}
-        setTimetableUrl={setTimetableUrl}
-        setCanvasUrl={setCanvasUrl}
-        onSave={handleSaveSettings}
-        isSavingSettings={isSavingSettings}
-        saveSuccess={saveSuccess}
-      />
+      {/* Only render Navbar's internal modal if it wasn't intercepted by a parent prop */}
+      {!onOpenSettings && (
+        <SettingsModal
+          isOpen={isSettingsModalOpen}
+          onClose={() => setIsSettingsModalOpen(false)}
+          dashboardData={dashboardData}
+          timetableUrl={timetableUrl}
+          canvasUrl={canvasUrl}
+          setTimetableUrl={setTimetableUrl}
+          setCanvasUrl={setCanvasUrl}
+          onSave={handleSaveSettings}
+          isSavingSettings={isSavingSettings}
+          saveSuccess={saveSuccess}
+        />
+      )}
     </>
   );
 }

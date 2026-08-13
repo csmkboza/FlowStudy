@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Navbar from "../../components/Navbar";
 import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
+import { showToast } from "../../components/GlobalToast";
 import { useFlowSound } from "../../lib/FlowSoundContext";
 
 // --- Types ---
@@ -24,7 +25,6 @@ type DashboardData = {
 type ChatMutation = { type: string; new_status?: string; };
 type UserProfile = { name: string; email: string; level: number; xp: number; theme: string; ics_url?: string; course?: string; };
 type UniversityOption = { id?: string; name: string; };
-interface Toast { id: number; message: string; type: 'success' | 'info' | 'ai' | 'error'; }
 
 export const getRankTitle = (level: number): string => {
   if (level >= 35) return "Void Walker";
@@ -91,8 +91,6 @@ function DashboardContent() {
   const [otpPurpose, setOtpPurpose] = useState<"edit" | "delete" | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
   const [otpError, setOtpError] = useState("");
-
-  const [toasts, setToasts] = useState<Toast[]>([]);
   
   // Arena State
   const [arenaConfig, setArenaConfig] = useState({ module: "", topics: "", diff: "medium", isCustomModule: false });
@@ -106,12 +104,6 @@ function DashboardContent() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
   const lmsName = dashboardData?.ui_settings?.lms_name || "LMS";
-
-  const addToast = (message: string, type: 'success' | 'info' | 'ai' | 'error' = 'ai') => {
-    const id = Date.now();
-    setToasts(prev => [...prev, { id, message, type }]);
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
-  };
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const currentScrollY = e.currentTarget.scrollTop;
@@ -207,6 +199,11 @@ function DashboardContent() {
             // Hard gate for synced status
             const syncComplete = data.canvas_linked === true && data.timetable_linked === true;
 
+            // Determine if we should show triage (max once every 3 days)
+            const lastTriageDate = localStorage.getItem("flowstudy_last_triage_date");
+            const daysSinceTriage = lastTriageDate ? Math.floor((Date.now() - new Date(lastTriageDate).getTime()) / (1000 * 60 * 60 * 24)) : 999;
+            const shouldShowTriage = daysSinceTriage >= 3;
+
             if (!syncComplete) {
               setChatHistory([{ role: "ai", content: `Welcome to your command center. **Please sync your ${lmsName} and Timetable feeds** in the top right so I can begin analyzing your schedule and assignments!` }]);
               setAiStatus("online");
@@ -215,10 +212,11 @@ function DashboardContent() {
               setChatHistory(historyData);
               setAiStatus("online");
               sessionStorage.setItem("flowstudy_triage_done", "true");
-            } else if (data.triage_prompt && !hasTriage && !isSystemPrompt) {
+            } else if (data.triage_prompt && !hasTriage && !isSystemPrompt && shouldShowTriage) {
               setChatHistory([{ role: "ai", content: data.triage_prompt }]);
               setAiStatus("online");
               sessionStorage.setItem("flowstudy_triage_done", "true");
+              localStorage.setItem("flowstudy_last_triage_date", new Date().toISOString());
             } else {
               setChatHistory([{ role: "ai", content: "Welcome to your command center. How can I help you dominate your schedule today?" }]);
               setAiStatus("online");
@@ -309,6 +307,50 @@ function DashboardContent() {
     }
   };
 
+  const handleClearChat = async () => {
+    if (!window.confirm("Are you sure you want to clear your conversation history?")) return;
+    
+    const token = localStorage.getItem("flowstudy_token");
+    if (!token) return;
+
+    // Optimistically clear frontend UI
+    setChatHistory([{ role: "ai", content: "Conversation cleared. How can I help you dominate your schedule today?" }]);
+    
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/chat/history`, {
+        method: "DELETE",
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+      
+      // If unauthorized, clear local token and redirect to login
+      if (res.status === 401) {
+        console.error("Clear chat failed: 401 Unauthorized");
+        localStorage.removeItem("flowstudy_token");
+        showToast("Session expired. Please sign in again.", "error");
+        router.push("/login");
+        return;
+      }
+
+      if (!res.ok) {
+        // Try to extract JSON error detail, fall back to text/status
+        let detail = "";
+        try {
+          const json = await res.json();
+          detail = json?.detail || JSON.stringify(json);
+        } catch (e) {
+          try { detail = await res.text(); } catch { detail = res.statusText; }
+        }
+        console.error(`Failed to clear chat history on server (${res.status}):`, detail);
+        showToast(`Server error: ${res.status} ${detail}`, "error");
+        return;
+      }
+      showToast("Chat history cleared.", "info");
+    } catch (err) {
+      console.error("Failed to clear chat history:", err);
+      showToast("Cleared locally, but server reset failed.", "error");
+    }
+  };
+
   const handleSendMessage = async () => {
     if (!chatInput.trim() || isChatLoading) return;
     const token = localStorage.getItem("flowstudy_token");
@@ -349,7 +391,7 @@ function DashboardContent() {
             const statusMap: Record<string, string> = { 'todo': 'To Do', 'in-progress': 'In Progress', 'completed': 'Completed' };
             const statusKey = mutation.new_status;
             const readableStatus = statusKey ? statusMap[statusKey] || statusKey : "the task";
-            addToast(`AI Agent moved a task to ${readableStatus}`, 'ai');
+            showToast(`AI Agent moved a task to ${readableStatus}`, 'ai');
 
             setDashboardData((prev) => {
               if (!prev) return prev;
@@ -384,10 +426,10 @@ function DashboardContent() {
           active_assignments: (prev?.active_assignments ?? 0) - 1,
           completed_assignments: (prev?.completed_assignments ?? 0) + 1,
         }));
-        addToast("Assignment marked as complete", "success");
+        showToast("Assignment marked as complete", "success");
       }
     } catch (error) {
-      addToast("Failed to update assignment status", "error");
+      showToast("Failed to update assignment status", "error");
     }
   };
 
@@ -425,13 +467,13 @@ function DashboardContent() {
 
     if (currentEmpty.length > 0) {
       setEmptyFields(currentEmpty);
-      addToast("Please fill in all required fields.", "error");
+      showToast("Please fill in all required fields.", "error");
       return;
     }
 
     if (editEmail.trim() && !isUniversityEmail(editEmail)) {
       setEmptyFields(prev => [...prev, "email"]);
-      addToast("Email must end in .ac.uk", "error");
+      showToast("Email must end in .ac.uk", "error");
       return;
     }
 
@@ -457,10 +499,10 @@ function DashboardContent() {
         setDashboardData(prev => prev ? { ...prev, university_name: editUniversity.trim() } : prev);
         setUser(prev => prev ? { ...prev, course: editCourse.trim() } : prev);
         setIsEditProfileOpen(false);
-        addToast("Profile updated successfully", "success");
+        showToast("Profile updated successfully", "success");
       }
     } catch (error) {
-      addToast(error instanceof Error ? error.message : "Failed to update profile", "error");
+      showToast(error instanceof Error ? error.message : "Failed to update profile", "error");
     } finally { setIsUpdatingAccount(false); }
   };
 
@@ -474,7 +516,7 @@ function DashboardContent() {
       if (!response.ok) throw new Error("Failed to request OTP");
       setIsDeleteAccountOpen(false); setOtpPurpose("delete"); setIsOtpModalOpen(true);
     } catch (error) {
-      addToast(error instanceof Error ? error.message : "Failed to start account deletion", "error");
+      showToast(error instanceof Error ? error.message : "Failed to start account deletion", "error");
     }
   };
 
@@ -498,7 +540,7 @@ function DashboardContent() {
 
         await saveNonSensitiveData(token);
         hasFetched.current = false;
-        addToast("Profile updated successfully", "success");
+        showToast("Profile updated successfully", "success");
         setDashboardData(prev => prev ? { ...prev, university_name: editUniversity.trim(), user_name: editName.trim(), user_email: editEmail.trim() } : prev);
         setUser(prev => prev ? { ...prev, course: editCourse.trim() } : prev);
       }
@@ -508,19 +550,19 @@ function DashboardContent() {
           body: JSON.stringify({ code: verificationCode })
         });
         if (!response.ok) throw new Error("Invalid OTP code");
-        addToast("Account deleted successfully", "success");
+        showToast("Account deleted successfully", "success");
         localStorage.clear(); router.push("/login"); return;
       }
       setIsOtpModalOpen(false); setVerificationCode(""); setOtpPurpose(null);
     } catch (error) {
       setOtpError(error instanceof Error ? error.message : "An unexpected error occurred");
-      addToast(error instanceof Error ? error.message : "An unexpected error occurred", "error");
+      showToast(error instanceof Error ? error.message : "An unexpected error occurred", "error");
     }
   };
 
   const handleSaveSettings = async () => {
     if (!isValidIcsLink(timetableUrl) || !isValidIcsLink(canvasUrl)) {
-      addToast("Please enter valid ICS feed URLs before saving.", "error");
+      showToast("Please enter valid ICS feed URLs before saving.", "error");
       return;
     }
 
@@ -534,12 +576,12 @@ function DashboardContent() {
       });
       if (!response.ok) throw new Error("Failed to save links");
       setSaveSuccess(true);
-      addToast("Sync links saved successfully", "success");
+      showToast("Sync links saved successfully", "success");
       setDashboardData((prev) => ({ ...prev, canvas_linked: canvasUrl !== "" ? true : prev?.canvas_linked, timetable_linked: timetableUrl !== "" ? true : prev?.timetable_linked }));
       fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/`, { headers: { "Authorization": `Bearer ${token}` } }).then(res => res.json()).then(data => setDashboardData(data));
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
-      addToast(err instanceof Error ? err.message : "Failed to save links", "error");
+      showToast(err instanceof Error ? err.message : "Failed to save links", "error");
     } finally { setIsSavingSettings(false); }
   };
 
@@ -577,11 +619,14 @@ function DashboardContent() {
   const upcomingDeadlines = dashboardData?.upcoming_deadlines ?? [];
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-12 lg:pb-0" onScroll={handleScroll}>
+    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-20 lg:pb-20" onScroll={handleScroll}>
       <div className="theme-effect-bg"></div>
 
       {/* Universal Global Navigation */}
-      <Navbar />
+      <Navbar 
+        onOpenSettings={() => setIsSettingsOpen(true)} 
+        syncRequired={dashboardData ? !(dashboardData.canvas_linked && dashboardData.timetable_linked) : false} 
+      />
 
       {/* GLOBAL DASHBOARD SECONDARY HEADER */}
       <header className={`w-full sticky top-0 z-40 mb-4 transition-all duration-500 ease-out bg-theme-main/90 backdrop-blur-xl border-b border-theme-border shadow-sm ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[120%] opacity-0 pointer-events-none"}`}>
@@ -635,7 +680,19 @@ function DashboardContent() {
         <div className="lg:col-span-2 flex flex-col glass-panel overflow-hidden relative h-[calc(100svh-6rem)] min-h-[600px] lg:h-auto lg:min-h-0">
           <div className="absolute top-0 left-0 right-0 h-1 bg-xp-gradient"></div>
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md z-10 flex justify-between items-center shrink-0">
-            <h2 className="text-xl font-bold text-theme-text">FlowMind</h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xl font-bold text-theme-text">FlowMind</h2>
+              <button 
+                onClick={handleClearChat}
+                className="p-1.5 glass-panel hover:bg-red-500/20 text-theme-muted hover:text-red-500 hover:border-red-500/50 transition-all !rounded-lg active:scale-95"
+                title="Clear Chat History"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+            
             <div className="flex items-center gap-3">
               <span className={`flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors duration-500 ${aiStatus === 'online' ? 'text-green-500 bg-green-500/10 border-green-500/20 shadow-[0_0_10px_rgba(34,197,94,0.2)]' : aiStatus === 'overloaded' ? 'text-amber-500 bg-amber-500/10 border-amber-500/20 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'text-red-500 bg-red-500/10 border-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.2)]'}`}>
                 <span className={`w-2 h-2 rounded-full ${aiStatus === 'online' ? 'bg-green-500 animate-pulse' : aiStatus === 'overloaded' ? 'bg-amber-500 animate-pulse' : 'bg-red-500'}`}></span>
@@ -644,13 +701,6 @@ function DashboardContent() {
 
               {/* Account Menu */}
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setIsSettingsOpen(true)}
-                  className="sm:hidden p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full"
-                  aria-label="Open settings"
-                >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.043 1.724 1.724 0 001.6.571c1.92-.39 3.127 1.817 1.987 3.041a1.724 1.724 0 00.403 2.577 1.724 1.724 0 00.571 1.6c1.224 1.14.631 3.651-1.287 3.041a1.724 1.724 0 00-1.043 2.573 1.724 1.724 0 00-2.577.403c-1.14 1.224-3.651.631-3.041-1.287a1.724 1.724 0 00-2.573-1.043 1.724 1.724 0 00-1.6-.571c-1.92.39-3.127-1.817-1.987-3.041a1.724 1.724 0 00-.403-2.577 1.724 1.724 0 00-.571-1.6c-1.224-1.14-.631-3.651 1.287-3.041a1.724 1.724 0 001.043-2.573A1.724 1.724 0 0010.325 4.317z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" /></svg>
-                </button>
                 <div ref={dropdownRef} className="relative">
                   <button onClick={(e) => { e.stopPropagation(); setIsAccountMenuOpen(!isAccountMenuOpen); }} className="p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
@@ -893,18 +943,7 @@ function DashboardContent() {
         </div>
       </div>
 
-      {/* Global Glassmorphism Toast Container */}
-      <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3 pointer-events-none">
-        {toasts.map(toast => (
-          <div key={toast.id} className={`flex items-center gap-3 px-4 py-3 rounded-2xl border backdrop-blur-xl shadow-2xl pointer-events-auto animate-[slideIn_0.3s_ease-out] transition-all ${toast.type === 'ai' ? 'bg-theme-panel/90 border-theme-primary/30 text-theme-text' : toast.type === 'success' ? 'bg-green-900/40 border-green-500/30 text-green-100' : toast.type === 'error' ? 'bg-red-900/40 border-red-500/30 text-red-100' : 'bg-blue-900/40 border-blue-500/30 text-blue-100'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-inner ${toast.type === 'ai' ? 'bg-theme-primary/20 text-theme-primary shadow-theme-primary/20' : toast.type === 'success' ? 'bg-green-500/20 text-green-400 shadow-green-500/20' : toast.type === 'error' ? 'bg-red-500/20 text-red-400 shadow-red-500/20' : 'bg-blue-500/20 text-blue-400 shadow-blue-500/20'}`}>
-              {toast.type === 'ai' ? <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg> : toast.type === 'success' ? <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg> : toast.type === 'error' ? <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v4m0 4h.01M10.29 3.86l-7.2 12.5A2 2 0 004.81 19h14.38a2 2 0 001.72-2.64l-7.2-12.5a2 2 0 00-3.42 0z" /></svg> : <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
-            </div>
-            <p className="text-sm font-semibold tracking-wide pr-2">{toast.message}</p>
-          </div>
-        ))}
-      </div>
-
+      {/* Settings Modal */}
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}

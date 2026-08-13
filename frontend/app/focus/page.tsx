@@ -28,8 +28,8 @@ export default function FocusModePage() {
 
   // --- 1. MOUNT: Restore state & Preload Audio ---
   useEffect(() => {
-    // Preload subtle chime
-    chimeRef.current = new Audio("https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg");
+    // Preload universal mp3 chime
+    chimeRef.current = new Audio("https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3");
     chimeRef.current.volume = 0.5;
 
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
@@ -57,9 +57,10 @@ export default function FocusModePage() {
         setTimeLeft(0);
         setIsRunning(false);
         localStorage.removeItem("flowstudy_focus_endTime");
+        localStorage.setItem("flowstudy_focus_timeLeft", "0"); // FIX: Clean up lingering time
       }
-    } else if (savedTimeLeft) {
-      // Timer was paused
+    } else if (savedTimeLeft !== null) {
+      // Timer was paused or finished (restores 0 correctly)
       setTimeLeft(parseInt(savedTimeLeft, 10));
     } else {
       setTimeLeft(savedMode === "break" ? BREAK_TIME : WORK_TIME);
@@ -98,7 +99,10 @@ export default function FocusModePage() {
             // Timer Hit Zero!
             setTimeLeft(0);
             setIsRunning(false);
+            
+            // FIX: Explicitly remove endTime and set timeLeft to "0"
             localStorage.removeItem("flowstudy_focus_endTime");
+            localStorage.setItem("flowstudy_focus_timeLeft", "0");
             
             if (chimeRef.current) {
               chimeRef.current.play().catch(e => console.error("Chime blocked by browser", e));
@@ -152,9 +156,15 @@ export default function FocusModePage() {
       localStorage.removeItem("flowstudy_focus_endTime");
       localStorage.setItem("flowstudy_focus_timeLeft", timeLeft.toString());
     } else {
-      // Start
+      // Smart Reset: If hitting start at 00:00, automatically reset and go
+      const startingTime = timeLeft <= 0 ? (mode === "work" ? WORK_TIME : BREAK_TIME) : timeLeft;
+      
+      if (timeLeft <= 0) {
+        setTimeLeft(startingTime);
+      }
+
       setIsRunning(true);
-      const endTimestamp = Date.now() + timeLeft * 1000;
+      const endTimestamp = Date.now() + startingTime * 1000;
       endTimeRef.current = endTimestamp;
       localStorage.setItem("flowstudy_focus_endTime", endTimestamp.toString());
     }
@@ -180,8 +190,6 @@ export default function FocusModePage() {
     localStorage.removeItem("flowstudy_focus_endTime");
     localStorage.setItem("flowstudy_focus_timeLeft", defaultTime.toString());
   };
-
-  // --- 4. NOTES DEBOUNCE ---
 
   // --- 4. NOTES DEBOUNCE ---
   const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -219,15 +227,14 @@ export default function FocusModePage() {
     : ((BREAK_TIME - timeLeft) / BREAK_TIME) * 100;
 
   return (
-    <div className="h-screen bg-theme-main text-theme-text flex flex-col relative overflow-y-auto custom-scrollbar transition-colors duration-500 selection:bg-theme-primary/30">
+    <div className="min-h-screen bg-theme-main text-theme-text flex flex-col relative overflow-y-auto custom-scrollbar transition-colors duration-500 selection:bg-theme-primary/30">
       <div className="theme-effect-bg"></div>
 
-      
       {/* Background Glow based on mode */}
       <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full blur-[150px] pointer-events-none -z-10 transition-colors duration-1000 ${mode === "work" ? "bg-theme-primary/10" : "bg-green-500/10"}`}></div>
 
       {/* Minimal Header */}
-      <header className="w-full p-6 flex justify-between items-center z-10">
+      <header className="w-full p-6 flex justify-between items-center z-10 shrink-0">
         <div className="flex items-center gap-3">
           <button 
             onClick={() => router.push("/dashboard")}
@@ -242,14 +249,14 @@ export default function FocusModePage() {
         </div>
       </header>
 
-      {/* Main Grid */}
-      <div className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-8 px-6 pb-12 z-10 h-[calc(100vh-100px)]">
+      {/* Main Grid with flexible min-height and generous top/bottom padding */}
+      <div className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-8 px-6 py-8 z-10 min-h-[calc(100vh-120px)]">
         
         {/* LEFT COL: Timer & Audio */}
         <div className="flex flex-col gap-8 h-full">
           
           {/* Pomodoro Timer */}
-          <div className="glass-panel p-8 flex-1 flex flex-col items-center justify-center relative overflow-hidden">
+          <div className="glass-panel p-8 flex-1 flex flex-col items-center justify-center relative overflow-hidden min-h-[420px]">
             <div className="flex gap-4 mb-10 z-10">
               <button 
                 onClick={() => switchMode("work")}
@@ -383,7 +390,7 @@ export default function FocusModePage() {
         </div>
 
         {/* RIGHT COL: Scratchpad / Notes */}
-        <div className="glass-panel h-full flex flex-col overflow-hidden relative shadow-2xl">
+        <div className="glass-panel min-h-[500px] lg:min-h-0 lg:h-full flex flex-col overflow-hidden relative shadow-2xl">
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md flex justify-between items-center shrink-0">
             <h2 className="text-lg font-bold text-theme-text flex items-center gap-2">
               <svg className="w-5 h-5 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>

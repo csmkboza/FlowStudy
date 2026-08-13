@@ -1,13 +1,15 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { showToast } from "../components/GlobalToast";
+
+type StreamStatus = "idle" | "playing" | "retrying" | "failed";
 
 type FlowSoundContextValue = {
   isPlaying: boolean;
   isMuted: boolean;
   volume: number;
-  // streamStatus: 'idle' | 'playing' | 'retrying' | 'failed'
-  streamStatus: string;
+  streamStatus: StreamStatus;
   togglePlayback: () => void;
   toggleMute: () => void;
   setVolume: (volume: number) => void;
@@ -17,124 +19,138 @@ type FlowSoundContextValue = {
 
 const FlowSoundContext = createContext<FlowSoundContextValue | null>(null);
 
+// Lofi Cafe Direct MP3 Stream[cite: 7]
+const STREAM_URL = "https://radio.loficafe.net/listen/studying/radio.mp3";
+const MAX_RETRIES = 3;
+
 export function FlowSoundProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolumeState] = useState(0.5);
+  const [streamStatus, setStreamStatus] = useState<StreamStatus>("idle");
+  
+  const retryCountRef = useRef(0);
+  const intentionalActionRef = useRef(false);
+  const shieldTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const retryRef = useRef(0);
-  const retryTimersRef = useRef<number[]>([]);
-  const [streamStatus, setStreamStatus] = useState<'idle' | 'playing' | 'retrying' | 'failed'>('idle');
+  const raiseShield = () => {
+    intentionalActionRef.current = true;
+    if (shieldTimeoutRef.current) clearTimeout(shieldTimeoutRef.current);
+  };
 
+  const lowerShieldSafely = (toastMessage?: string | Event) => {
+    if (shieldTimeoutRef.current) clearTimeout(shieldTimeoutRef.current);
+    shieldTimeoutRef.current = setTimeout(() => {
+      intentionalActionRef.current = false;
+      if (typeof toastMessage === "string") {
+        showToast(toastMessage, "success");
+      }
+    }, 2500); 
+  };
+
+  // 1. Initial Mount Sync (Runs once to prevent volume/mute mismatch)
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = volume;
+      audioRef.current.muted = isMuted;
+    }
+  }, []);
+
+  // 2. Stable Event Listener Bindings (Will not re-bind when sliding volume)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    audio.volume = volume;
-    audio.muted = isMuted;
-
     const handlePlay = () => {
-      // reset retry counter on successful play
-      retryRef.current = 0;
+      if (retryCountRef.current > 0) {
+        showToast("FlowSound reconnected seamlessly.", "success");
+      }
       setIsPlaying(true);
-      setStreamStatus('playing');
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('flowSound:playing'));
+      setStreamStatus("playing");
+      retryCountRef.current = 0; 
     };
+
     const handlePause = () => {
       setIsPlaying(false);
-      setStreamStatus('idle');
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('flowSound:idle'));
+      setStreamStatus((prev) => prev !== "failed" ? "idle" : prev);
     };
-    const handleEnded = () => {
-      setIsPlaying(false);
-      setStreamStatus('idle');
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('flowSound:idle'));
-    };
-    const handleError = (e: ErrorEvent) => {
-      // Prefer warn for recoverable stream issues; include message when available
-      console.warn("FlowSound stream error. Retrying...", e?.message ?? e);
-      setIsPlaying(false);
 
-      const maxRetries = 3;
-      if (retryRef.current >= maxRetries) {
-        // downgrade to warn and expose failed status for UI to react
-        console.warn("FlowSound: max retries reached. Giving up.");
-        setStreamStatus('failed');
-        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('flowSound:failed'));
+    const handleError = (e: Event) => {
+      const mediaError = audio.error;
+      
+      if (intentionalActionRef.current || mediaError?.code === MediaError.MEDIA_ERR_ABORTED) {
         return;
       }
 
-      const delay = 1000 * Math.pow(2, retryRef.current); // exponential backoff: 1s, 2s, 4s
-      retryRef.current += 1;
-      setStreamStatus('retrying');
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('flowSound:retrying'));
-
-      const timerId = window.setTimeout(() => {
-        const a = audioRef.current;
-        if (!a) return;
-        try {
-          a.load();
-          // only attempt play if consumer intended playback
-          if (isPlaying) {
-            a.play().catch((err) => {
-              // ignore AbortError which often means play was interrupted by pause()
-              if (err && (err.name === "AbortError" || /interrupted by a call to pause/i.test(err.message || ""))) {
-                return;
-              }
-              console.error("FlowSound retry play failed:", err);
-            });
-          }
-        } catch (err) {
-          console.error("FlowSound retry failed:", err);
-        }
-      }, delay);
-
-      retryTimersRef.current.push(timerId);
+      console.warn(`FlowSound stream interrupted [Code: ${mediaError?.code || 'N/A'}]: ${mediaError?.message || 'Network/Decode failure'}`);
+      setIsPlaying(false);
+      
+      if (retryCountRef.current < MAX_RETRIES) {
+        setStreamStatus("retrying");
+        showToast(`Stream interrupted. Reconnecting (Attempt ${retryCountRef.current + 1}/${MAX_RETRIES})...`, "info");
+        retryCountRef.current += 1;
+        
+        setTimeout(() => {
+          if (!audioRef.current) return;
+          raiseShield();
+          
+          audioRef.current.src = STREAM_URL;
+          audioRef.current.load();
+          audioRef.current.play()
+            .then(() => lowerShieldSafely())
+            .catch(() => lowerShieldSafely());
+        }, 2000);
+        
+      } else {
+        console.error("FlowSound: max retries reached. Giving up.");
+        setStreamStatus("failed");
+        showToast("FlowSound stream disconnected. Please retry manually.", "error");
+        window.dispatchEvent(new Event("flowSound:failed"));
+      }
     };
 
     audio.addEventListener("play", handlePlay);
     audio.addEventListener("pause", handlePause);
-    audio.addEventListener("ended", handleEnded);
     audio.addEventListener("error", handleError);
 
     return () => {
       audio.removeEventListener("play", handlePlay);
       audio.removeEventListener("pause", handlePause);
-      audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
-      // clear any scheduled retries
-      retryTimersRef.current.forEach((id) => clearTimeout(id));
-      retryTimersRef.current = [];
     };
-    // include isPlaying so retries respect the user's current intent
-  }, [volume, isMuted, isPlaying]);
+  }, []);
 
   const togglePlayback = () => {
     const audio = audioRef.current;
     if (!audio) return;
 
+    raiseShield();
+
     if (isPlaying) {
-      // pause may interrupt an in-flight play() resulting in an AbortError — that's normal
       audio.pause();
+      lowerShieldSafely();
     } else {
-      if (audio.readyState === 0) audio.load();
-      audio.play().catch((err) => {
-        // Ignore AbortError caused by immediate interruption (pause called right after play)
-        if (err && (err.name === "AbortError" || /interrupted by a call to pause/i.test(err.message || ""))) {
-          return;
-        }
-        console.error("Playback failed:", err);
-      });
+      if (streamStatus === "failed" || audio.error || audio.readyState === 0) {
+         audio.src = STREAM_URL;
+         audio.load();
+      }
+      
+      audio.play()
+        .then(() => lowerShieldSafely())
+        .catch((err) => {
+          console.error("Playback failed:", err);
+          lowerShieldSafely();
+          setStreamStatus("failed");
+          showToast("Playback blocked by browser. Please try again.", "error");
+        });
     }
   };
 
   const toggleMute = () => {
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
-    if (audioRef.current) {
-      audioRef.current.muted = nextMuted;
-    }
+    if (audioRef.current) audioRef.current.muted = nextMuted;
   };
 
   const setVolume = (nextVolume: number) => {
@@ -150,75 +166,44 @@ export function FlowSoundProvider({ children }: { children: React.ReactNode }) {
   const refreshStream = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    // clear pending retries and reset counter when explicitly refreshing
-    try {
-      // retryRefs live above in the component scope; reset the counter so retries start fresh
-      retryRef.current = 0;
-      retryTimersRef.current.forEach((id) => clearTimeout(id));
-      retryTimersRef.current = [];
-    } catch {}
-    audio.load();
-    if (isPlaying) {
-      setStreamStatus('retrying');
-      audio.play().catch((err) => {
-        if (err && (err.name === "AbortError" || /interrupted by a call to pause/i.test(err.message || ""))) return;
-        console.error("Refresh playback failed:", err);
-      });
+    
+    showToast("Resyncing stream...", "info");
+    raiseShield();
+    const wasPlaying = isPlaying;
+    
+    audio.pause();
+    
+    audio.src = STREAM_URL; 
+    audio.load();
+    
+    if (wasPlaying) {
+      audio.play()
+        .then(() => lowerShieldSafely("Stream successfully refreshed and synced!"))
+        .catch((err) => {
+          console.warn("Refresh playback encountered a hiccup:", err);
+          lowerShieldSafely();
+          setStreamStatus("failed");
+          showToast("Failed to seamlessly reconnect.", "error");
+        });
+    } else {
+      lowerShieldSafely("Stream buffer reset successfully.");
     }
   };
 
   const retryStream = () => {
-    // manual trigger to reset retry state and attempt to restart stream immediately
-    const audio = audioRef.current;
-    if (!audio) return;
-    retryRef.current = 0;
-    retryTimersRef.current.forEach((id) => clearTimeout(id));
-    retryTimersRef.current = [];
-    setStreamStatus('retrying');
-    audio.load();
-    if (isPlaying) {
-      audio.play().catch((err) => {
-        if (err && (err.name === "AbortError" || /interrupted by a call to pause/i.test(err.message || ""))) return;
-        console.error("Retry playback failed:", err);
-      });
-    }
-n    // announce to the page that a manual retry was triggered
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('flowSound:manualRetry'));
-    }
+    showToast("Attempting to restore audio connection...", "info");
+    retryCountRef.current = 0; 
+    setStreamStatus("idle");
+    refreshStream();
+    if (!isPlaying) togglePlayback();
   };
-
-  // Auto-retry when network comes back online: if previously failed, attempt immediate retry and notify the page for toast UI
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onOnline = () => {
-      if (streamStatus === 'failed') {
-        // Attempt immediate retry using existing helper
-        retryStream();
-        window.dispatchEvent(new CustomEvent('flowSound:autoretry'));
-      } else {
-        window.dispatchEvent(new CustomEvent('flowSound:online'));
-      }
-    };
-    const onOffline = () => {
-      window.dispatchEvent(new CustomEvent('flowSound:offline'));
-    };
-
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, [streamStatus, isPlaying]);
 
   return (
     <FlowSoundContext.Provider value={{ isPlaying, isMuted, volume, streamStatus, togglePlayback, toggleMute, setVolume, refreshStream, retryStream }}>
       <audio
         ref={audioRef}
-        src="https://ice1.somafm.com/groovesalad-128-mp3" 
+        src={STREAM_URL}
         preload="none"
-        crossOrigin="anonymous"
       />
       {children}
     </FlowSoundContext.Provider>
