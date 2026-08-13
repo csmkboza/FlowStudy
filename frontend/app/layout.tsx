@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { Viewport } from 'next';
-import Script from "next/script";
 import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
 import GlobalToast from "../components/GlobalToast";
@@ -73,9 +72,7 @@ export default function RootLayout({
           name="apple-mobile-web-app-status-bar-style"
           content="black-translucent"
         />
-        <Script
-          id="theme-initializer"
-          strategy="beforeInteractive"
+        <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {

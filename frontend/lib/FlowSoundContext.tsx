@@ -19,7 +19,7 @@ type FlowSoundContextValue = {
 
 const FlowSoundContext = createContext<FlowSoundContextValue | null>(null);
 
-// Lofi Cafe Direct MP3 Stream[cite: 7]
+// Lofi Cafe Direct MP3 Stream
 const STREAM_URL = "https://radio.loficafe.net/listen/studying/radio.mp3";
 const MAX_RETRIES = 3;
 
