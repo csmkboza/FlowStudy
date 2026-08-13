@@ -22,7 +22,7 @@ class FeedbackRequest(BaseModel):
     website_hp: str | None = None  
     token: str                     
 
-@router.post("/feedback")
+@router.post("/")
 @limiter.limit("5/minute")  
 async def submit_feedback(feedback: FeedbackRequest, request: Request, background_tasks: BackgroundTasks):
     if feedback.website_hp:

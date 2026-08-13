@@ -118,7 +118,7 @@ export default function FeedbackPage() {
 
     try {
       // Path standardized to include /api/v1
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -280,9 +280,14 @@ export default function FeedbackPage() {
           </div>
 
           {/* Styled Cloudflare Turnstile Wrapper */}
-          <div className="mb-8 flex justify-center">
-            <div className="p-1.5 glass-panel !bg-black/20 !border-theme-border/50 rounded-2xl shadow-inner transition-opacity">
-              <div id="turnstile-widget"></div>
+          <div className="mb-8 flex justify-center w-full">
+            <div className="relative p-1 glass-panel !bg-black/20 !border-theme-border/50 rounded-xl shadow-inner transition-opacity overflow-hidden flex items-center justify-center min-h-[65px] min-w-[300px]">
+              {!token && (
+                <div className="absolute inset-0 flex items-center justify-center -z-10">
+                  <div className="w-5 h-5 border-2 border-theme-primary/30 border-t-theme-primary rounded-full animate-spin"></div>
+                </div>
+              )}
+              <div id="turnstile-widget" className="relative z-10"></div>
             </div>
           </div>
 
