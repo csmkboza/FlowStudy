@@ -3,6 +3,7 @@ import type { Viewport } from 'next';
 import Script from "next/script";
 import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
+import GlobalToast from "../components/GlobalToast";
 import { Caveat } from 'next/font/google';
 
 const caveat = Caveat({ 
@@ -88,7 +89,10 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-theme-main text-theme-text antialiased selection:bg-theme-primary/30 min-h-screen">
-        <FlowSoundProvider>{children}</FlowSoundProvider>
+        <FlowSoundProvider>
+          {children}
+          <GlobalToast />
+        </FlowSoundProvider>
       </body>
     </html>
   );
