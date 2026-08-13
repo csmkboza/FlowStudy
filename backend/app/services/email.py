@@ -89,7 +89,7 @@ class EmailService:
                     <ul style="color: #cbd5e1; line-height: 1.6;">
                         <li><strong>Name:</strong> {feedback.name}</li>
                         <li><strong>Email:</strong> {feedback.email}</li>
-                        <li><strong>University:</strong> {feedback.university}</li>
+                        <li><strong>University:</strong> {feedback.university_name}</li>
                         <li><strong>Course:</strong> {feedback.course} (Level {feedback.level})</li>
                     </ul>
 

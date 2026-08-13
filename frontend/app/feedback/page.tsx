@@ -16,7 +16,7 @@ export default function FeedbackPage() {
   // Hidden Context State
   const [course, setCourse] = useState("Unknown");
   const [level, setLevel] = useState(0);
-  const [university, setUniversity] = useState("Unknown");
+  const [university_name, setUniversityName] = useState("Unknown");
   
   // UI States
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -42,7 +42,7 @@ export default function FeedbackPage() {
           // Store hidden academic context
           setCourse(data.course || "Unknown");
           setLevel(data.level || 0);
-          setUniversity(data.university_name || "Unknown");
+          setUniversityName(data.university_name || "Unknown");
         }
       } catch (err) {
         console.error("Failed to load user context for feedback", err);
@@ -68,7 +68,7 @@ export default function FeedbackPage() {
           message,
           course,
           level,
-          university
+          university_name
         })
       });
 
@@ -94,7 +94,6 @@ export default function FeedbackPage() {
       <div className="theme-effect-bg"></div>
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-theme-primary/5 rounded-full blur-[150px] pointer-events-none -z-10"></div>
 
-      {/* --- ADDED NAVBAR HERE --- */}
       <Navbar />
 
       <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 max-w-3xl mx-auto w-full py-10 relative z-10">

@@ -11,7 +11,7 @@ class FeedbackRequest(BaseModel):
     message: str
     course: str = "Unknown"
     level: int = 0
-    university: str = "Unknown"
+    university_name: str = "Unknown"
 
 @router.post("/api/v1/feedback")
 async def submit_feedback(feedback: FeedbackRequest, background_tasks: BackgroundTasks):
