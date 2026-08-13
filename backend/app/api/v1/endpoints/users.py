@@ -171,6 +171,28 @@ def delete_user_account(
     db.commit()
     return {"message": "Account and all associated data permanently deleted"}
 
+
+class FocusNotesUpdate(BaseModel):
+    notes: str
+
+@router.get("/me/notes")
+def get_focus_notes(current_user: User = Depends(get_current_user)):
+    """Fetches the user's saved focus notes."""
+    return {"notes": current_user.focus_notes or ""}
+
+@router.patch("/me/notes")
+def update_focus_notes(payload: FocusNotesUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Updates the user's focus notes."""
+    try:
+        current_user.focus_notes = payload.notes
+        db.commit()
+        db.refresh(current_user)
+        return {"status": "success"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Failed to save notes.")
+
+
 @router.get("/me", response_model=user_schema.UserResponse)
 def get_user_profile(current_user: User = Depends(get_current_user)):
     return current_user

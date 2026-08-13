@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean
+from sqlalchemy import Column, Integer, String, Boolean, Text
 from sqlalchemy.orm import relationship
 from app.db.database import Base
 
@@ -20,3 +20,4 @@ class User(Base):
     xp = Column(Integer, default=0)
     theme = Column(String, default="default")
     course = Column(String, nullable=True)
+    focus_notes = Column(Text, nullable=True, default="")

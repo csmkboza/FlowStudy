@@ -1,3 +1,4 @@
+from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -114,7 +115,6 @@ async def get_dashboard_response(
 
     needs_new_briefing = False
     
-    # Intercept the frontend cache header
     if x_client_has_triage.lower() == "false":
         if not last_message:
             needs_new_briefing = True
@@ -240,3 +240,24 @@ def complete_assignment(
     db.commit()
     
     return {"message": "Success"}
+
+@router.delete("/chat/history")
+def clear_chat_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+) -> Any:
+    """
+    Clears the chat history for the current authenticated user.
+    """
+    try:
+        db.query(ChatMessage).filter(ChatMessage.user_id == current_user.id).delete()
+        db.commit()
+        
+        return {"detail": "Chat history cleared successfully."}
+        
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=500, 
+            detail="An error occurred while clearing chat history."
+        )
