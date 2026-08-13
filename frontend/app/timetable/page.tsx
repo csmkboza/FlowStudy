@@ -39,33 +39,15 @@ type DashboardData = {
 function MasterTimetableContent() {
   const router = useRouter();
 
-  const [events, setEvents] = useState<TimetableEvent[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const cached = localStorage.getItem("flowstudy_timetable");
-      return cached ? JSON.parse(cached) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [isLoading, setIsLoading] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return !localStorage.getItem("flowstudy_timetable");
-  });
+  // Safe SSR defaults to prevent hydration mismatch
+  const [events, setEvents] = useState<TimetableEvent[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<TimetableEvent | null>(null);
   const [currentTimeOffset, setCurrentTimeOffset] = useState<number | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
 
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const cached = localStorage.getItem("flowstudy_dashboard");
-      return cached ? JSON.parse(cached) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
@@ -75,6 +57,20 @@ function MasterTimetableContent() {
   const hasFetched = useRef(false);
 
   useEffect(() => {
+    try {
+      const cachedEvents = localStorage.getItem("flowstudy_timetable");
+      if (cachedEvents) {
+        setEvents(JSON.parse(cachedEvents));
+        setIsLoading(false);
+      }
+      const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
+      if (cachedDashboard) {
+        setDashboardData(JSON.parse(cachedDashboard));
+      }
+    } catch (e) {
+      console.error("Failed to load local cache", e);
+    }
+
     if (hasFetched.current) return;
     hasFetched.current = true;
 
