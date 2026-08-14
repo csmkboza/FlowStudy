@@ -15,6 +15,7 @@ class UserResponse(UserBase):
     xp: int
     theme: str
     course: str | None = None
+    university_name: str | None = None
 
     class Config:
         from_attributes = True
