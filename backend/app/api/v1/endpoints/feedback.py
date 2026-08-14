@@ -52,7 +52,14 @@ async def submit_feedback(feedback: FeedbackRequest, request: Request, backgroun
         raise HTTPException(status_code=503, detail="Security verification service is temporarily unavailable.")
 
     try:
-        background_tasks.add_task(EmailService.send_feedback_email, feedback)
+        print("--- ATTEMPTING TO SEND EMAIL ---")
+        
+        EmailService.send_feedback_email(feedback) 
+        
+        print("--- EMAIL SENT SUCCESSFULLY ---")
         return {"status": "success", "message": "Feedback queued for delivery."}
-    except Exception:
-        raise HTTPException(status_code=500, detail="Failed to process feedback submission.")
+        
+    except Exception as e:
+        error_msg = f"CRITICAL SMTP ERROR: {str(e)}"
+        print(error_msg)
+        raise HTTPException(status_code=500, detail=error_msg)
