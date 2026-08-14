@@ -42,7 +42,6 @@
   75% { transform: translateX(4px); }
 }
 
-/* NEW: Keyframe to fade in the ambient background after the delay */
 @keyframes ambientFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -151,9 +150,6 @@
     font-family: var(--font-primary);
     transition: background-color 0.5s ease, color 0.5s ease;
   }
-
-  * { cursor: url('/cursor.svg') 2 2, auto; }
-  button, a, input, select, [role="button"], textarea { cursor: url('/pointer.svg') 12 4, pointer; }
 }
 
 /* ========================================= */

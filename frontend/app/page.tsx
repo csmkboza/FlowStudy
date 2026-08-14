@@ -134,14 +134,6 @@ export default function HomePage() {
             </svg>
           </div>
 
-          <div className="inline-flex items-center gap-3 px-4 py-2 !rounded-full glass-panel mb-8 hover:border-theme-primary/50 transition-all hover:scale-105 duration-300 hover:brightness-110 cursor-default">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
-            </span>
-            <span className="text-xs font-bold text-theme-muted tracking-widest uppercase">The Gamified Engine is Live</span>
-          </div>
-
           <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold tracking-tighter mb-8 drop-shadow-2xl leading-[1.1]" style={{ fontFamily: 'var(--font-caveat), cursive' }}>
             Level up your <br className="hidden md:block" />
             <span className="text-transparent bg-clip-text bg-xp-gradient animate-gradient-x inline-block mt-2 md:mt-0">
