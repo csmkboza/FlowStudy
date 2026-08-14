@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
 
@@ -9,6 +9,7 @@ declare global {
     turnstile?: {
       render: (selector: string, options: Record<string, unknown>) => string;
       reset: (widgetId: string) => void;
+      remove: (widgetId: string) => void; // Added remove method
     };
   }
 }
@@ -25,6 +26,7 @@ export default function FeedbackPage() {
   // Anti-Bot States
   const [websiteHp, setWebsiteHp] = useState("");
   const [token, setToken] = useState("");
+  const widgetIdRef = useRef<string | null>(null); // Stores the specific Turnstile widget ID
   
   // Hidden Context State
   const [course, setCourse] = useState("Unknown");
@@ -86,7 +88,7 @@ export default function FeedbackPage() {
         }
         
         try {
-          window.turnstile.render("#turnstile-widget", {
+          widgetIdRef.current = window.turnstile.render("#turnstile-widget", {
             sitekey: siteKey || "1x00000000000000000000AA",
             theme: "dark",
             callback: (tk: string) => {
@@ -102,7 +104,18 @@ export default function FeedbackPage() {
       }
     }, 100);
 
-    return () => clearInterval(interval);
+    // Cleanup phase: remove interval AND destroy the Turnstile widget
+    return () => {
+      clearInterval(interval);
+      if (window.turnstile && widgetIdRef.current) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+          widgetIdRef.current = null;
+        } catch (e) {
+          console.error("Turnstile failed to remove widget:", e);
+        }
+      }
+    };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -117,7 +130,6 @@ export default function FeedbackPage() {
     }
 
     try {
-      // Path standardized to include /api/v1
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -155,6 +167,12 @@ export default function FeedbackPage() {
 
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unknown error occurred.");
+      
+      // Pass the specific widget ID to the reset function
+      if (window.turnstile && widgetIdRef.current) {
+        window.turnstile.reset(widgetIdRef.current);
+        setToken(""); // Clear the dead token
+      }
     } finally {
       setIsSubmitting(false);
     }
