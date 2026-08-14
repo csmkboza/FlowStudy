@@ -90,7 +90,8 @@ class EmailService:
                         <li><strong>Name:</strong> {feedback.name}</li>
                         <li><strong>Email:</strong> {feedback.email}</li>
                         <li><strong>University:</strong> {feedback.university_name}</li>
-                        <li><strong>Course:</strong> {feedback.course} (Level {feedback.level})</li>
+                        <li><strong>Course:</strong> {feedback.course}</li>
+                        <li><strong>Level:</strong> {feedback.level}</li>
                     </ul>
 
                     <h3 style="color: #f472b6; margin-top: 20px;">Feedback Details</h3>
