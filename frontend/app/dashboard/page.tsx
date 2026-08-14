@@ -47,7 +47,7 @@ const isUniversityEmail = (email: string) => /@.+\.ac\.uk$/i.test(email.trim());
 function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  
+
   const [user, setUser] = useState<UserProfile | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
     if (typeof window === "undefined") return null;
@@ -58,7 +58,7 @@ function DashboardContent() {
       return null;
     }
   });
-  
+
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [loading, setLoading] = useState(() => {
     if (typeof window === "undefined") return true;
@@ -67,7 +67,7 @@ function DashboardContent() {
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
-  
+
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: string, content: string }[]>([
     { role: "ai", content: "Welcome to your command center. How can I help you dominate your schedule today?" }
@@ -77,39 +77,39 @@ function DashboardContent() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(() => searchParams.get("openSettings") === "1");
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [showArenaSetup, setShowArenaSetup] = useState(false);
   const [showRankModal, setShowRankModal] = useState(false);
-  
+
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  
+
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editUniversity, setEditUniversity] = useState("");
   const [editCourse, setEditCourse] = useState("");
-  
+
   const [emptyFields, setEmptyFields] = useState<string[]>([]);
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [universities, setUniversities] = useState<UniversityOption[]>([]);
-  
+
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
   const [otpPurpose, setOtpPurpose] = useState<"edit" | "delete" | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
   const [otpError, setOtpError] = useState("");
-  
+
   const [arenaConfig, setArenaConfig] = useState({ module: "", topics: "", diff: "medium", isCustomModule: false });
   const [availableModules, setAvailableModules] = useState<string[]>([]);
   const [showTopicSuggestions, setShowTopicSuggestions] = useState(false);
 
   const { isPlaying: isAudioPlaying, isMuted: isAudioMuted, volume: audioVolume, togglePlayback: toggleAudio, toggleMute: toggleAudioMute, setVolume: setAudioVolume, refreshStream } = useFlowSound();
-  
+
   const dropdownRef = useRef<HTMLDivElement>(null);
   const hasFetched = useRef(false);
   const lmsName = dashboardData?.ui_settings?.lms_name || "LMS";
@@ -199,7 +199,7 @@ function DashboardContent() {
           if (historyResponse.ok) {
             const historyData = await historyResponse.json();
             const isSystemPrompt = data.triage_prompt && (data.triage_prompt.includes("RECENT CONVERSATION HISTORY") || data.triage_prompt.includes("DashboardData"));
-            
+
             const syncComplete = data.canvas_linked === true && data.timetable_linked === true;
             const lastTriageDate = localStorage.getItem("flowstudy_last_triage_date");
             const daysSinceTriage = lastTriageDate ? Math.floor((Date.now() - new Date(lastTriageDate).getTime()) / (1000 * 60 * 60 * 24)) : 999;
@@ -286,7 +286,7 @@ function DashboardContent() {
 
   const handleTopicSelect = (topic: string) => {
     const parts = arenaConfig.topics.split(',');
-    parts.pop(); 
+    parts.pop();
     const newTopics = parts.length > 0 && parts[0] !== "" ? `${parts.join(', ').trim()}, ${topic}, ` : `${topic}, `;
     setArenaConfig(prev => ({ ...prev, topics: newTopics }));
     setShowTopicSuggestions(false);
@@ -306,18 +306,18 @@ function DashboardContent() {
 
   const handleClearChat = async () => {
     if (!window.confirm("Are you sure you want to clear your conversation history?")) return;
-    
+
     const token = localStorage.getItem("flowstudy_token");
     if (!token) return;
 
     setChatHistory([{ role: "ai", content: "Conversation cleared. How can I help you dominate your schedule today?" }]);
-    
+
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/chat/history`, {
         method: "DELETE",
         headers: { "Authorization": `Bearer ${token}` }
       });
-      
+
       if (res.status === 401) {
         localStorage.removeItem("flowstudy_token");
         showToast("Session expired. Please sign in again.", "error");
@@ -371,7 +371,7 @@ function DashboardContent() {
         }
         throw new Error("Chat failed");
       }
-      
+
       setAiStatus("online");
       const data = await response.json() as { reply: string; mutations?: ChatMutation[] };
 
@@ -614,13 +614,13 @@ function DashboardContent() {
     <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-20 lg:pb-20" onScroll={handleScroll}>
       <div className="theme-effect-bg"></div>
 
-      <Navbar 
-        onOpenSettings={() => setIsSettingsOpen(true)} 
-        syncRequired={dashboardData ? !(dashboardData.canvas_linked && dashboardData.timetable_linked) : false} 
+      <Navbar
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        syncRequired={dashboardData ? !(dashboardData.canvas_linked && dashboardData.timetable_linked) : false}
       />
 
-      <header className={`w-full sticky top-0 z-40 mb-4 transition-all duration-500 ease-out bg-theme-main/90 backdrop-blur-xl border-b border-theme-border shadow-sm ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[120%] opacity-0 pointer-events-none"}`}>
-        <div className="max-w-7xl mx-auto w-full px-6 py-4 flex justify-between items-center gap-6">
+      <header className={`sticky top-4 lg:top-6 z-40 mb-8 mx-4 md:mx-8 xl:mx-auto max-w-[1216px] transition-all duration-500 ease-out bg-theme-main/40 backdrop-blur-2xl backdrop-saturate-150 border border-white/10 rounded-2xl md:rounded-3xl shadow-[0_8px_32px_rgba(0,0,0,0.15)] ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[150%] opacity-0 pointer-events-none"}`}>
+        <div className="w-full px-5 md:px-6 py-4 flex justify-between items-center gap-6">
           <div className="flex items-center gap-4 shrink-0">
             <div>
               <h1 className="text-2xl font-extrabold text-theme-text tracking-tight">Welcome back, {firstName}</h1>
@@ -669,7 +669,7 @@ function DashboardContent() {
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md z-10 flex justify-between items-center shrink-0">
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-bold text-theme-text">FlowMind</h2>
-              <button 
+              <button
                 onClick={handleClearChat}
                 className="p-1.5 glass-panel hover:bg-red-500/20 text-theme-muted hover:text-red-500 hover:border-red-500/50 transition-all !rounded-lg active:scale-95"
                 title="Clear Chat History"
@@ -679,7 +679,7 @@ function DashboardContent() {
                 </svg>
               </button>
             </div>
-            
+
             <div className="flex items-center gap-3">
               <span className={`flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors duration-500 ${aiStatus === 'online' ? 'text-green-500 bg-green-500/10 border-green-500/20 shadow-[0_0_10px_rgba(34,197,94,0.2)]' : aiStatus === 'overloaded' ? 'text-amber-500 bg-amber-500/10 border-amber-500/20 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'text-red-500 bg-red-500/10 border-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.2)]'}`}>
                 <span className={`w-2 h-2 rounded-full ${aiStatus === 'online' ? 'bg-green-500 animate-pulse' : aiStatus === 'overloaded' ? 'bg-amber-500 animate-pulse' : 'bg-red-500'}`}></span>
@@ -692,45 +692,45 @@ function DashboardContent() {
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                   </button>
                   {isAccountMenuOpen && (
-                  <div className="absolute right-0 mt-3 w-72 glass-panel z-50 overflow-hidden flex flex-col animate-fade-in-up">
-                    <div className="p-5 border-b border-theme-border bg-black/10">
-                      <h4 className="text-sm font-bold text-theme-text truncate">{dashboardData?.user_name || "Student"}</h4>
-                      <p className="text-xs text-theme-muted truncate mt-0.5">{dashboardData?.user_email || "student@university.ac.uk"}</p>
-                    </div>
-                    <div className="p-5 border-b border-theme-border">
-                      <p className="text-[10px] font-bold text-theme-muted uppercase tracking-widest mb-4">Integrations</p>
-                      <div className="space-y-3.5">
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm text-theme-text">University</span>
-                          <span className="text-xs font-semibold text-theme-text bg-black/20 border border-theme-border px-2.5 py-1 rounded-md truncate max-w-[130px]" title={dashboardData?.university_name}>{dashboardData?.university_name || "None"}</span>
-                        </div>
-                        <div className="flex justify-between items-center mt-3">
-                          <span className="text-sm text-theme-text">Program</span>
-                          <span className="text-xs font-semibold text-theme-text bg-black/20 border border-theme-border px-2.5 py-1 rounded-md truncate max-w-[130px]" title={user?.course || "Not set"}>{user?.course || "Not set"}</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm text-theme-text">{dashboardData?.ui_settings?.lms_name || "LMS"} Sync</span>
-                          {dashboardData?.canvas_linked ? <span className="flex items-center gap-1.5 text-xs font-bold text-green-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> Active</span> : <span className="flex items-center gap-1.5 text-xs font-bold text-red-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-red-500"></span> Missing</span>}
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm text-theme-text">Timetable Sync</span>
-                          {dashboardData?.timetable_linked ? <span className="flex items-center gap-1.5 text-xs font-bold text-green-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> Active</span> : <span className="flex items-center gap-1.5 text-xs font-bold text-red-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-red-500"></span> Missing</span>}
+                    <div className="absolute right-0 mt-3 w-72 glass-panel z-50 overflow-hidden flex flex-col animate-fade-in-up">
+                      <div className="p-5 border-b border-theme-border bg-black/10">
+                        <h4 className="text-sm font-bold text-theme-text truncate">{dashboardData?.user_name || "Student"}</h4>
+                        <p className="text-xs text-theme-muted truncate mt-0.5">{dashboardData?.user_email || "student@university.ac.uk"}</p>
+                      </div>
+                      <div className="p-5 border-b border-theme-border">
+                        <p className="text-[10px] font-bold text-theme-muted uppercase tracking-widest mb-4">Integrations</p>
+                        <div className="space-y-3.5">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-theme-text">University</span>
+                            <span className="text-xs font-semibold text-theme-text bg-black/20 border border-theme-border px-2.5 py-1 rounded-md truncate max-w-[130px]" title={dashboardData?.university_name}>{dashboardData?.university_name || "None"}</span>
+                          </div>
+                          <div className="flex justify-between items-center mt-3">
+                            <span className="text-sm text-theme-text">Program</span>
+                            <span className="text-xs font-semibold text-theme-text bg-black/20 border border-theme-border px-2.5 py-1 rounded-md truncate max-w-[130px]" title={user?.course || "Not set"}>{user?.course || "Not set"}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-theme-text">{dashboardData?.ui_settings?.lms_name || "LMS"} Sync</span>
+                            {dashboardData?.canvas_linked ? <span className="flex items-center gap-1.5 text-xs font-bold text-green-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> Active</span> : <span className="flex items-center gap-1.5 text-xs font-bold text-red-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-red-500"></span> Missing</span>}
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-theme-text">Timetable Sync</span>
+                            {dashboardData?.timetable_linked ? <span className="flex items-center gap-1.5 text-xs font-bold text-green-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> Active</span> : <span className="flex items-center gap-1.5 text-xs font-bold text-red-500 uppercase tracking-wide"><span className="w-1.5 h-1.5 rounded-full bg-red-500"></span> Missing</span>}
+                          </div>
                         </div>
                       </div>
+                      <div className="p-2 flex flex-col gap-1">
+                        <button onClick={openProfileEditor} className="w-full text-left px-4 py-2.5 text-sm font-semibold text-theme-muted hover:text-theme-text hover:bg-black/20 rounded-xl transition-colors">Edit Profile</button>
+                        <div className="h-px bg-theme-border my-1 mx-2"></div>
+                        <button onClick={() => { setIsDeleteAccountOpen(true); setIsAccountMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors">Delete Account</button>
+                      </div>
                     </div>
-                    <div className="p-2 flex flex-col gap-1">
-                      <button onClick={openProfileEditor} className="w-full text-left px-4 py-2.5 text-sm font-semibold text-theme-muted hover:text-theme-text hover:bg-black/20 rounded-xl transition-colors">Edit Profile</button>
-                      <div className="h-px bg-theme-border my-1 mx-2"></div>
-                      <button onClick={() => { setIsDeleteAccountOpen(true); setIsAccountMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors">Delete Account</button>
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div ref={chatContainerRef} className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+          <div ref={chatContainerRef} className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
             {chatHistory.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[85%] md:max-w-[75%] p-4 shadow-lg prose prose-sm ${msg.role === "user" ? "bg-theme-primary text-[var(--btn-text)] rounded-2xl rounded-tr-sm backdrop-blur-md shadow-xp-glow prose-invert prose-p:leading-relaxed" : "glass-panel !rounded-2xl !rounded-tl-sm prose-invert prose-p:leading-relaxed prose-a:text-theme-primary prose-strong:text-theme-primary"}`}>
@@ -752,19 +752,19 @@ function DashboardContent() {
 
           <div className="p-4 bg-black/20 backdrop-blur-lg border-t border-theme-border shrink-0">
             <div className="relative flex items-center max-w-4xl mx-auto">
-              <textarea 
-                ref={textareaRef} 
-                rows={1} 
-                value={chatInput} 
-                disabled={isChatLoading || aiStatus === "overloaded" || !isSynced} 
-                onChange={handleInput} 
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} 
-                placeholder={!isSynced ? "Please sync your feeds to activate the AI..." : aiStatus === "overloaded" ? "AI is cooling down. Please wait..." : "Ask about your assignments, schedule, or study plans..."} 
-                className="w-full bg-black/40 border border-theme-border rounded-2xl pl-5 pr-14 py-4 text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner resize-none max-h-32 overflow-y-auto custom-scrollbar disabled:opacity-50" 
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={chatInput}
+                disabled={isChatLoading || aiStatus === "overloaded" || !isSynced}
+                onChange={handleInput}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
+                placeholder={!isSynced ? "Please sync your feeds to activate the AI..." : aiStatus === "overloaded" ? "AI is cooling down. Please wait..." : "Ask about your assignments, schedule, or study plans..."}
+                className="w-full bg-black/40 border border-theme-border rounded-2xl pl-5 pr-14 py-4 text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner resize-none max-h-32 overflow-y-auto custom-scrollbar disabled:opacity-50"
               />
-              <button 
-                onClick={handleSendMessage} 
-                disabled={isChatLoading || !chatInput.trim() || aiStatus === "overloaded" || !isSynced} 
+              <button
+                onClick={handleSendMessage}
+                disabled={isChatLoading || !chatInput.trim() || aiStatus === "overloaded" || !isSynced}
                 className="absolute right-3 top-1/2 -translate-y-1/2 bg-theme-primary text-[var(--btn-text)] p-2.5 rounded-xl shadow-xp-glow transition-all hover:opacity-90 disabled:opacity-50 disabled:grayscale active:scale-95"
               >
                 <svg className="w-5 h-5 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
@@ -912,7 +912,7 @@ function DashboardContent() {
                   type="range"
                   min="0"
                   max="1"
-                  step="0.001" 
+                  step="0.001"
                   value={audioVolume}
                   onChange={handleVolumeChange}
                   className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer focus:outline-none"
