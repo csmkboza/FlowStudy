@@ -619,8 +619,8 @@ function DashboardContent() {
         syncRequired={dashboardData ? !(dashboardData.canvas_linked && dashboardData.timetable_linked) : false}
       />
 
-      <header className={`sticky top-4 lg:top-6 z-40 mb-8 mx-4 md:mx-8 xl:mx-auto max-w-[1216px] transition-all duration-500 ease-out bg-theme-main/40 backdrop-blur-2xl backdrop-saturate-150 border border-white/10 rounded-2xl md:rounded-3xl shadow-[0_8px_32px_rgba(0,0,0,0.15)] ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[150%] opacity-0 pointer-events-none"}`}>
-        <div className="w-full px-5 md:px-6 py-4 flex justify-between items-center gap-6">
+      <header className={`w-full max-w-7xl mx-auto px-4 md:px-8 sticky top-4 lg:top-6 z-40 mb-6 transition-all duration-500 ease-out ${isHeaderVisible ? "translate-y-0 opacity-100" : "-translate-y-[150%] opacity-0 pointer-events-none"}`}>
+        <div className="w-full bg-theme-main/40 backdrop-blur-2xl backdrop-saturate-150 border border-white/10 rounded-2xl md:rounded-3xl shadow-[0_8px_32px_rgba(0,0,0,0.15)] px-5 md:px-6 py-4 flex justify-between items-center gap-6">
           <div className="flex items-center gap-4 shrink-0">
             <div>
               <h1 className="text-2xl font-extrabold text-theme-text tracking-tight">Welcome back, {firstName}</h1>
