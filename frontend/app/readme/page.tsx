@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Navbar from "../../components/Navbar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -113,69 +112,9 @@ FlowStudy is an actively developed beta. The \`/about\` page describes the produ
 `;
 
 export default function ReadmePage() {
-  const blobRef = useRef<HTMLDivElement | null>(null);
-  const targetPos = useRef({ x: 0, y: 0 });
-  const currentPos = useRef({ x: 0, y: 0 });
-  const rafRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const onMove = (ev: MouseEvent) => {
-      targetPos.current.x = ev.clientX;
-      targetPos.current.y = ev.clientY;
-      if (blobRef.current) blobRef.current.style.opacity = '0.35';
-    };
-
-    window.addEventListener("mousemove", onMove);
-    const lerp = (a: number, b: number, n: number) => (1 - n) * a + n * b;
-
-    const animate = () => {
-      const cur = currentPos.current;
-      const tgt = targetPos.current;
-      
-      cur.x = lerp(cur.x, tgt.x, 0.14);
-      cur.y = lerp(cur.y, tgt.y, 0.14);
-
-      const el = blobRef.current;
-      if (el) {
-        const w = el.offsetWidth;
-        const h = el.offsetHeight;
-        const x = cur.x - w / 2;
-        const y = cur.y - h / 2;
-        el.style.transform = `translate3d(${x}px,${y}px, 0)`;
-      }
-
-      rafRef.current = requestAnimationFrame(animate);
-    };
-
-    rafRef.current = requestAnimationFrame(animate);
-
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
-
   return (
     <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
       
-      {/* Dynamic Cursor Glow */}
-      <div
-        ref={blobRef}
-        className="pointer-events-none fixed z-30 hidden md:block"
-        aria-hidden="true"
-        style={{
-          width: 640,
-          height: 320,
-          borderRadius: '50%',
-          background: 'radial-gradient(ellipse at center, var(--primary-color) 0%, transparent 60%)',
-          filter: 'blur(80px)',
-          transform: 'translate3d(-9999px,-9999px,0)',
-          opacity: 0,
-          transition: 'opacity 300ms ease',
-          willChange: 'transform',
-        }}
-      />
-
       {/* Background Ambience */}
       <div className="theme-effect-bg"></div>
       <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-theme-primary/10 rounded-full blur-[150px] pointer-events-none z-0 transition-colors duration-500"></div>
