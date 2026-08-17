@@ -98,7 +98,6 @@ async def get_dashboard_response(
         "timetable_placeholder": uni_data["timetable_placeholder"] if uni_data and "timetable_placeholder" in uni_data else "https://timetable.your-uni.ac.uk/api/..."
     }
 
-    # Aggregate telemetry metrics for Academic Health
     health_stats = calculate_user_health_stats(current_user.id, db)
 
     response_data = DashboardResponse(
@@ -117,22 +116,35 @@ async def get_dashboard_response(
     
     raw_prompt = build_triage_prompt(response_data)
     
-    last_message = db.query(ChatMessage).filter(
-        ChatMessage.user_id == current_user.id
+    last_ai_message = db.query(ChatMessage).filter(
+        ChatMessage.user_id == current_user.id,
+        ChatMessage.role == "ai"
     ).order_by(ChatMessage.created_at.desc()).first()
 
     needs_new_briefing = False
-    
+    is_workload_empty = (active_assignments == 0 and len(calendar_events) == 0)
+
     if x_client_has_triage.lower() == "false":
-        if not last_message:
+        if not last_ai_message:
             needs_new_briefing = True
-        elif last_message.created_at.date() < date.today():
-            needs_new_briefing = True
+        else:
+            days_since_last = (date.today() - last_ai_message.created_at.date()).days
+            
+            if days_since_last >= 3:
+                if is_workload_empty:
+                    if "<!-- EMPTY_STATE -->" not in last_ai_message.content:
+                        needs_new_briefing = True
+                else:
+                    needs_new_briefing = True
 
     if not needs_new_briefing:
         response_data.triage_prompt = None
     else:
         ai_response = await AIService.generate_study_plan(raw_prompt)
+        
+        if is_workload_empty:
+            ai_response += "\n<!-- EMPTY_STATE -->"
+            
         response_data.triage_prompt = ai_response
         
         new_msg = ChatMessage(user_id=current_user.id, role="ai", content=ai_response)
