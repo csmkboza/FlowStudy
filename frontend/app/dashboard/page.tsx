@@ -56,7 +56,6 @@ function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // FIX: Load the user from local cache immediately so the UI doesn't have to wait for the network
   const [user, setUser] = useState<UserProfile | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -77,7 +76,6 @@ function DashboardContent() {
     }
   });
 
-  // FIX: Skip auth checking loading screen if we have a cached user
   const [isAuthChecking, setIsAuthChecking] = useState(() => {
     if (typeof window === "undefined") return true;
     return !localStorage.getItem("flowstudy_user");
@@ -284,14 +282,13 @@ function DashboardContent() {
         if (res.ok) {
           const userData = await res.json();
           setUser(userData);
-          localStorage.setItem("flowstudy_user", JSON.stringify(userData)); // Cache for instant loads next time
+          localStorage.setItem("flowstudy_user", JSON.stringify(userData)); 
           
           if (userData.theme) {
             localStorage.setItem("flowstudy_theme", userData.theme);
             document.documentElement.setAttribute("data-theme", userData.theme);
           }
           
-          // FIX: UNBLOCK THE UI IMMEDIATELY! Do not wait for fetchDashboard's AI generation to finish
           setIsAuthChecking(false);
           
           await fetchDashboard(token);
@@ -647,13 +644,9 @@ function DashboardContent() {
   const isEmailErrorState = emptyFields.includes("email") || (editEmail.trim().length > 0 && !isUniversityEmail(editEmail));
   const isSynced = dashboardData?.canvas_linked && dashboardData?.timetable_linked;
 
+  // FIX: Identify if data is completely empty to display educational placeholders
   const stats = dashboardData?.health_stats;
-  const isMock = !stats || (stats.focus_stamina === 0 && stats.active_days_this_week === 0 && stats.current_streak === 0);
-  const displayStamina = isMock ? 75 : stats.focus_stamina;
-  const displayVelocity = isMock ? "Ahead (~1.5d early)" : stats.task_velocity;
-  const displayActiveDays = isMock ? 4 : stats.active_days_this_week;
-  const displayStreak = isMock ? 3 : stats.current_streak;
-  const displayWeakTopics = isMock || !stats.weak_topics.length ? ["Dynamic Programming", "Discrete Math"] : stats.weak_topics;
+  const isCalibrating = !stats || (stats.focus_stamina === 0 && stats.active_days_this_week === 0 && stats.current_streak === 0);
 
   if (isAuthChecking || !user || loading) {
     return (
@@ -859,9 +852,9 @@ function DashboardContent() {
                 <svg className="w-4 h-4 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
                 Academic Health
               </h3>
-              {isMock && (
-                <span className="text-[9px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/20 px-2 py-0.5 rounded-full uppercase tracking-widest animate-pulse">
-                  Example Data
+              {isCalibrating && (
+                <span className="text-[9px] font-bold text-theme-primary bg-theme-primary/10 border border-theme-primary/20 px-2 py-0.5 rounded-full uppercase tracking-widest animate-pulse">
+                  Calibrating
                 </span>
               )}
             </div>
@@ -870,35 +863,43 @@ function DashboardContent() {
               <div>
                 <div className="flex justify-between items-end mb-1">
                   <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider">Focus Stamina</span>
-                  <span className="text-xs font-bold text-theme-text">{displayStamina}%</span>
+                  {isCalibrating ? (
+                    <span className="text-[10px] font-bold text-theme-muted">Complete sessions to measure</span>
+                  ) : (
+                    <span className="text-xs font-bold text-theme-text">{stats?.focus_stamina || 0}%</span>
+                  )}
                 </div>
                 <div className="h-1.5 w-full bg-black/40 rounded-full overflow-hidden shadow-inner border border-theme-border/50">
-                  <div className="h-full bg-theme-primary shadow-xp-glow rounded-full transition-all duration-1000" style={{ width: `${displayStamina}%` }}></div>
+                  <div className="h-full bg-theme-primary shadow-xp-glow rounded-full transition-all duration-1000" style={{ width: `${stats?.focus_stamina || 0}%` }}></div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1">Task Velocity</span>
-                  <span className="text-[11px] font-bold text-theme-text bg-black/20 px-2.5 py-1 rounded-md border border-theme-border inline-block shadow-sm">
-                    {displayVelocity}
+                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-md border inline-block shadow-sm ${isCalibrating || stats?.task_velocity === "Analyzing..." ? "text-theme-muted bg-black/20 border-theme-border/50" : "text-theme-text bg-black/20 border-theme-border"}`}>
+                    {stats && stats.task_velocity !== "Analyzing..." ? stats.task_velocity : "Complete tasks to track pace"}
                   </span>
                 </div>
 
                 <div>
                   <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1">Consistency</span>
                   <div className="flex flex-col gap-1.5 items-start">
-                    <span className="text-[11px] font-bold text-theme-text bg-black/20 px-2.5 py-1 rounded-md border border-theme-border inline-block shadow-sm">
-                      {displayActiveDays}/7 Days Active
+                    <span className={`text-[11px] font-bold px-2.5 py-1 rounded-md border inline-block shadow-sm ${isCalibrating ? "text-theme-muted bg-black/20 border-theme-border/50" : "text-theme-text bg-black/20 border-theme-border"}`}>
+                      {stats?.active_days_this_week || 0}/7 Days Active
                     </span>
-                    {displayStreak > 1 && (
+                    {(stats?.current_streak ?? 0) > 1 ? (
                       <span className="text-[11px] font-bold text-theme-primary bg-theme-primary/10 px-2.5 py-1 rounded-md border border-theme-primary/30 shadow-sm flex items-center gap-1.5 animate-fade-in-up">
                         <svg className="w-3.5 h-3.5 text-theme-primary shrink-0 drop-shadow-md" fill="currentColor" viewBox="0 0 24 24">
                           <path fillRule="evenodd" d="M12.963 2.286a.75.75 0 00-1.071-.136 9.742 9.742 0 00-3.539 6.177A7.547 7.547 0 016.648 6.61a.75.75 0 00-1.152.082A9 9 0 1015.68 4.534a7.46 7.46 0 01-2.717-2.248zM15.75 14.25a3.75 3.75 0 11-7.313-1.172c.628.465 1.35.81 2.133 1a5.99 5.99 0 011.925-3.545 3.75 3.75 0 013.255 3.717z" clipRule="evenodd" />
                         </svg>
-                        {displayStreak} Day Streak
+                        {stats?.current_streak} Day Streak
                       </span>
-                    )}
+                    ) : isCalibrating ? (
+                       <span className="text-[10px] font-medium text-theme-muted flex items-center gap-1 mt-0.5">
+                         Log in daily to build streak
+                       </span>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -906,11 +907,17 @@ function DashboardContent() {
               <div>
                 <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1.5">Top Vulnerabilities</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {displayWeakTopics.map((topic, i) => (
-                    <span key={i} className="text-[10px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/30 px-2 py-0.5 rounded-md shadow-sm truncate max-w-[140px]">
-                      {topic}
+                  {stats?.weak_topics && stats.weak_topics.length > 0 ? (
+                    stats.weak_topics.map((topic, i) => (
+                      <span key={i} className="text-[10px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/30 px-2 py-0.5 rounded-md shadow-sm truncate max-w-[140px]">
+                        {topic}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[10px] font-semibold text-theme-muted bg-black/20 border border-theme-border/50 px-2.5 py-1 rounded-md">
+                      Complete Arena quizzes to analyze topics
                     </span>
-                  ))}
+                  )}
                 </div>
               </div>
             </div>
