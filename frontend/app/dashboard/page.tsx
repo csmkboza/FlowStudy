@@ -56,7 +56,17 @@ function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [user, setUser] = useState<UserProfile | null>(null);
+  // FIX: Load the user from local cache immediately so the UI doesn't have to wait for the network
+  const [user, setUser] = useState<UserProfile | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const cached = localStorage.getItem("flowstudy_user");
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
+
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -67,11 +77,17 @@ function DashboardContent() {
     }
   });
 
-  const [isAuthChecking, setIsAuthChecking] = useState(true);
+  // FIX: Skip auth checking loading screen if we have a cached user
+  const [isAuthChecking, setIsAuthChecking] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return !localStorage.getItem("flowstudy_user");
+  });
+  
   const [loading, setLoading] = useState(() => {
     if (typeof window === "undefined") return true;
     return !localStorage.getItem("flowstudy_dashboard");
   });
+
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
@@ -129,7 +145,6 @@ function DashboardContent() {
     }
   }, []);
 
-  // FIX: Stable scroll physics to prevent trackpad flickering
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const currentScrollY = e.currentTarget.scrollTop;
     
@@ -269,17 +284,26 @@ function DashboardContent() {
         if (res.ok) {
           const userData = await res.json();
           setUser(userData);
+          localStorage.setItem("flowstudy_user", JSON.stringify(userData)); // Cache for instant loads next time
+          
           if (userData.theme) {
             localStorage.setItem("flowstudy_theme", userData.theme);
             document.documentElement.setAttribute("data-theme", userData.theme);
           }
+          
+          // FIX: UNBLOCK THE UI IMMEDIATELY! Do not wait for fetchDashboard's AI generation to finish
+          setIsAuthChecking(false);
+          
           await fetchDashboard(token);
         } else {
           router.push("/login");
+          setIsAuthChecking(false);
         }
       } catch (error) {
         console.error("Error fetching profile:", error);
-      } finally { setIsAuthChecking(false); }
+        setIsAuthChecking(false);
+        setLoading(false);
+      }
     };
 
     fetchUserProfile();
@@ -623,7 +647,6 @@ function DashboardContent() {
   const isEmailErrorState = emptyFields.includes("email") || (editEmail.trim().length > 0 && !isUniversityEmail(editEmail));
   const isSynced = dashboardData?.canvas_linked && dashboardData?.timetable_linked;
 
-  // FIX: Mock logic for when database telemetry hasn't been generated yet
   const stats = dashboardData?.health_stats;
   const isMock = !stats || (stats.focus_stamina === 0 && stats.active_days_this_week === 0 && stats.current_streak === 0);
   const displayStamina = isMock ? 75 : stats.focus_stamina;
