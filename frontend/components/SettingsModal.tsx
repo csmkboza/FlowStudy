@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { trackEvent } from "../lib/telemetry";
 
 type DashboardUiSettings = {
   lms_name?: string;
@@ -73,6 +74,12 @@ export default function SettingsModal({
   const handleSave = () => {
     setHasAttemptedSave(true);
     if (!hasTextInput || hasInvalidLink) return;
+
+    trackEvent("integrations_updated", {
+      canvas_linked: canvasUrl.trim().length > 0,
+      timetable_linked: timetableUrl.trim().length > 0
+    });
+
     onSave();
   };
 

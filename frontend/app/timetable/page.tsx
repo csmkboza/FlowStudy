@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
 import { showToast } from "../../components/GlobalToast";
+import { trackEvent } from "../../lib/telemetry";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
@@ -39,7 +40,6 @@ type DashboardData = {
 function MasterTimetableContent() {
   const router = useRouter();
 
-  // Safe SSR defaults to prevent hydration mismatch
   const [events, setEvents] = useState<TimetableEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -177,9 +177,29 @@ function MasterTimetableContent() {
     const newDate = new Date(currentDate);
     newDate.setDate(newDate.getDate() + (direction * 7));
     setCurrentDate(newDate);
+
+    const weeksFromNow = Math.round((newDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24 * 7));
+    trackEvent("timetable_week_shifted", {
+      direction: direction > 0 ? "future" : "past",
+      weeks_from_now: weeksFromNow
+    });
   };
 
   const resetToToday = () => setCurrentDate(new Date());
+
+  const handleEventClick = (event: TimetableEvent) => {
+    setSelectedEvent(event);
+    
+    const eventDate = new Date(event.date);
+    const today = new Date();
+    const daysAway = Math.ceil((eventDate.getTime() - today.getTime()) / (1000 * 3600 * 24));
+
+    trackEvent("timetable_event_viewed", {
+      event_type: event.type, 
+      days_away: daysAway,
+      course_title: event.title 
+    });
+  };
 
   const monday = getMonday(currentDate);
   const weekDates = Array.from({ length: 5 }, (_, i) => {
@@ -359,7 +379,7 @@ function MasterTimetableContent() {
                         {dayEvents.map(event => (
                           <div 
                             key={event.id} 
-                            onClick={() => setSelectedEvent(event)} 
+                            onClick={() => handleEventClick(event)} 
                             className={`p-4 rounded-2xl border shadow-sm cursor-pointer hover:scale-[1.02] transition-transform flex flex-col ${getEventColors(event.type)}`}
                           >
                             <div className="flex justify-between items-start mb-2.5">
@@ -427,7 +447,7 @@ function MasterTimetableContent() {
                       {events.filter(e => e.date === dayObj.dateStr).map(event => (
                         <div
                           key={event.id}
-                          onClick={() => setSelectedEvent(event)}
+                          onClick={() => handleEventClick(event)}
                           className={`absolute left-1 right-1 rounded-xl border p-2.5 shadow-lg cursor-pointer transition-all overflow-hidden backdrop-blur-md flex flex-col hover:scale-[1.02] hover:z-30 ${getEventColors(event.type)}`}
                           style={getEventStyles(event.startTime, event.endTime)}
                         >

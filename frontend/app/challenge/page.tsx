@@ -2,8 +2,8 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { trackEvent } from "../../lib/telemetry";
 
-// --- Types & Config ---
 type Question = {
   id: number;
   type: string;
@@ -24,16 +24,10 @@ const MAX_DAILY_ARENAS = 3;
 function ChallengeArenaContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  
   const moduleName = searchParams.get("module") || "General Studies";
-  
-  // FIX: Grab the raw string here to prevent infinite re-renders in useEffect
   const rawTopics = searchParams.get("topics"); 
-  
   const difficulty = (searchParams.get("diff") || "medium") as keyof typeof DIFFICULTY_SETTINGS;
   const config = DIFFICULTY_SETTINGS[difficulty];
-  
-  // Game State
   const [questions, setQuestions] = useState<Question[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -45,11 +39,9 @@ function ChallengeArenaContent() {
   const [timeLeft, setTimeLeft] = useState(config.timeLimit);
   const [showExitWarning, setShowExitWarning] = useState(false);
 
-  // 1. Fetch AI Questions & Enforce Daily Limits
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        // Parse the topics array inside the effect
         const topicsArray = rawTopics?.split(",") || ["Core Concepts"];
 
         const today = new Date().toISOString().split('T')[0];
@@ -60,14 +52,12 @@ function ChallengeArenaContent() {
           throw new Error("DAILY_LIMIT");
         }
 
-        // --- Check session cache first to prevent reload API exhaustion ---
         const cachedArena = sessionStorage.getItem("flowstudy_current_arena");
         if (cachedArena) {
           setQuestions(JSON.parse(cachedArena));
           setIsLoading(false);
-          return; // Exit early, do not hit the API
+          return; 
         }
-        // ------------------------------------------------------------------
 
         const token = localStorage.getItem("flowstudy_token");
         
@@ -96,9 +86,7 @@ function ChallengeArenaContent() {
         const data = await res.json();
         setQuestions(data.questions);
 
-        // --- Save questions to cache after fetching ---
         sessionStorage.setItem("flowstudy_current_arena", JSON.stringify(data.questions));
-        // ----------------------------------------------
 
         setIsLoading(false);
       } catch (err) {
@@ -108,16 +96,21 @@ function ChallengeArenaContent() {
     };
     fetchQuestions();
     
-  // Depend on the raw string, not the split array
   }, [moduleName, rawTopics, difficulty]); 
 
-  // 2. Timer Logic
   useEffect(() => {
     if (isLoading || error || isFinished || selectedAnswer) return;
     
     if (timeLeft <= 0) {
       setSelectedAnswer("TIMEOUT");
       setIsCorrect(false);
+      trackEvent("question_answered", {
+        module: moduleName,
+        difficulty: difficulty,
+        is_correct: false,
+        time_taken_sec: config.timeLimit,
+        is_timeout: true
+      });
       return;
     }
 
@@ -136,6 +129,14 @@ function ChallengeArenaContent() {
       const xpPerQuestion = Math.round(config.xpMax / questions.length);
       setEarnedXp(prev => prev + xpPerQuestion);
     }
+
+    trackEvent("question_answered", {
+      module: moduleName,
+      difficulty: difficulty,
+      is_correct: correct,
+      time_taken_sec: config.timeLimit - timeLeft, 
+      is_timeout: false
+    });
   };
 
   const handleNext = async () => {
@@ -147,9 +148,15 @@ function ChallengeArenaContent() {
     } else {
       setIsFinished(true);
       
-      // --- Clear the cache because the challenge is successfully completed ---
       sessionStorage.removeItem("flowstudy_current_arena");
-      // -----------------------------------------------------------------------
+      
+      const finalScorePercentage = Math.round((earnedXp / config.xpMax) * 100);
+      trackEvent("challenge_completed", {
+        module: moduleName,
+        difficulty: difficulty,
+        total_xp_earned: earnedXp,
+        score_percentage: finalScorePercentage
+      });
 
       const today = new Date().toISOString().split('T')[0];
       const lastDate = localStorage.getItem("flowstudy_arena_date");
@@ -173,7 +180,6 @@ function ChallengeArenaContent() {
     }
   };
 
-  // --- Early Return: Loading State ---
   if (isLoading) {
     return (
       <div className="h-screen flex flex-col items-center justify-center bg-theme-main text-theme-text transition-colors duration-500 relative overflow-hidden">
@@ -189,7 +195,6 @@ function ChallengeArenaContent() {
     );
   }
 
-  // --- Early Return: Error State ---
   if (error) {
     const isLimit = error === "RATE_LIMIT" || error === "DAILY_LIMIT";
     const title = error === "DAILY_LIMIT" ? "Daily Limit Reached" : error === "RATE_LIMIT" ? "AI Systems Overloaded" : "Arena Construction Failed";
@@ -212,7 +217,6 @@ function ChallengeArenaContent() {
     );
   }
 
-  // --- Early Return: Finished State ---
   if (isFinished) {
     return (
       <div className="h-screen flex flex-col items-center justify-center bg-theme-main text-theme-text relative overflow-hidden transition-colors duration-500">

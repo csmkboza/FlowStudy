@@ -1,30 +1,34 @@
+from datetime import date, timedelta
 from typing import Any
-from fastapi import APIRouter, Depends, HTTPException, Header, Request
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+from sqlalchemy import String, cast
 from sqlalchemy.orm import Session
-from sqlalchemy import cast, String
-from app.db.database import get_db
-from app.schemas.assignment import StatusEnum
-from app.schemas.dashboard import DashboardSummary, DashboardResponse
+
 from app.api.deps import get_current_user
-from app.models.user import User
-from app.models.assignment import Assignment
-from datetime import date, timedelta
-from app.services.microsoft_sync import fetch_calendar_events
-from pydantic import BaseModel
-from app.models.database import ChatMessage
-from app.services.canvas_sync import fetch_canvas_assignments
 from app.core.universities import UK_UNIVERSITIES
-from app.services.ics_parser import ICSParserService
-from app.services.ai_service import AIService
+from app.db.database import get_db
+from app.models.assignment import Assignment
+from app.models.database import ChatMessage
+from app.models.user import User
+from app.schemas.assignment import StatusEnum
+from app.schemas.dashboard import DashboardResponse, DashboardSummary
 from app.services.ai_context import build_triage_prompt
+from app.services.ai_service import AIService
+from app.services.canvas_sync import fetch_canvas_assignments
+from app.services.ics_parser import ICSParserService
+from app.services.microsoft_sync import fetch_calendar_events
+from app.services.telemetry_service import calculate_user_health_stats
 
 class ChatRequest(BaseModel):
     message: str
     context: str
 
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
 
 @router.get("/dashboard", response_model=DashboardSummary)
 def get_dashboard_summary(
@@ -94,6 +98,9 @@ async def get_dashboard_response(
         "timetable_placeholder": uni_data["timetable_placeholder"] if uni_data and "timetable_placeholder" in uni_data else "https://timetable.your-uni.ac.uk/api/..."
     }
 
+    # Aggregate telemetry metrics for Academic Health
+    health_stats = calculate_user_health_stats(current_user.id, db)
+
     response_data = DashboardResponse(
         active_assignments=active_assignments,
         completed_assignments=completed_assignments,
@@ -104,7 +111,8 @@ async def get_dashboard_response(
         user_name=current_user.name,
         user_email=current_user.email,
         canvas_linked=bool(current_user.canvas_ics_url),
-        timetable_linked=bool(current_user.timetable_ics_url)
+        timetable_linked=bool(current_user.timetable_ics_url),
+        health_stats=health_stats
     )
     
     raw_prompt = build_triage_prompt(response_data)
@@ -158,8 +166,6 @@ async def get_live_timetable(current_user: User = Depends(get_current_user)):
     except Exception as e:
         print(f"Error fetching Timetable ICS: {e}")
         raise HTTPException(status_code=500, detail="Failed to sync with University Timetable")
-
-limiter = Limiter(key_func=get_remote_address)
 
 @router.post("/chat/")
 @limiter.limit("10/minute")
@@ -246,9 +252,6 @@ def clear_chat_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """
-    Clears the chat history for the current authenticated user.
-    """
     try:
         db.query(ChatMessage).filter(ChatMessage.user_id == current_user.id).delete()
         db.commit()

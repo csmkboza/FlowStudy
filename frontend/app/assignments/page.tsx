@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "../../components/Navbar";
+import { trackEvent } from "../../lib/telemetry";
 
 type AssignmentTask = {
   id: string;
@@ -24,7 +25,6 @@ const getUserFriendlyFeedError = (message: string) => {
   return "We couldn’t sync your assignments feed. Please check your settings and try again.";
 };
 
-// Utilizing theme variables for dynamic column headers
 const COLUMNS = [
   { id: "todo", title: "To Do", color: "text-theme-accent" },
   { id: "in-progress", title: "In Progress", color: "text-theme-primary" },
@@ -41,12 +41,10 @@ export default function AssignmentsKanbanPage() {
 
   const hasFetched = useRef(false);
 
-  // --- Fetch Live Data ---
   useEffect(() => {
     if (hasFetched.current) return;
     hasFetched.current = true;
 
-    // Fast SWR Load from Cache
     const cachedTasks = localStorage.getItem("flowstudy_tasks");
     const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
     if (cachedTasks) {
@@ -86,7 +84,6 @@ export default function AssignmentsKanbanPage() {
 
         setHasSyncedFeeds(isSynced);
         
-        // Cache fresh data and update UI
         localStorage.setItem("flowstudy_tasks", JSON.stringify(data));
         setTasks(data);
       } catch (err) {
@@ -103,7 +100,6 @@ export default function AssignmentsKanbanPage() {
     fetchLiveAssignments();
   }, [router]);
 
-  // --- Drag & Drop Handlers ---
   const handleDragStart = (e: React.DragEvent, id: string) => {
     setDraggedTaskId(id);
     e.dataTransfer.effectAllowed = "move";
@@ -127,12 +123,35 @@ export default function AssignmentsKanbanPage() {
     if (!draggedTaskId) return;
 
     const targetTaskId = draggedTaskId;
+    const movedTask = tasks.find(t => t.id === targetTaskId);
+    const oldStatus = movedTask?.status;
+
     setTasks(prevTasks =>
       prevTasks.map(task =>
         task.id === targetTaskId ? { ...task, status: columnId } : task
       )
     );
     setDraggedTaskId(null);
+
+    if (movedTask && oldStatus !== columnId) {
+      trackEvent("task_status_changed", { 
+        assignment_id: targetTaskId, 
+        old_status: oldStatus, 
+        new_status: columnId,
+        course: movedTask.course
+      });
+
+      if (columnId === "completed" && movedTask.dueDate) {
+        const daysUntilDeadline = Math.ceil(
+          (new Date(movedTask.dueDate).getTime() - new Date().getTime()) / (1000 * 3600 * 24)
+        );
+        trackEvent("task_completed", { 
+          assignment_id: targetTaskId, 
+          days_until_deadline: daysUntilDeadline,
+          course: movedTask.course
+        });
+      }
+    }
 
     try {
       const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
