@@ -4,7 +4,7 @@ from app.schemas.challenge import ChallengeRequest, ChallengeResponse
 from app.api.deps import get_current_user
 from app.models.user import User
 from app.services.ai_service import AIService
-from backend.app.api import deps
+from app.db.database import get_db
 
 router = APIRouter()
 
@@ -12,7 +12,7 @@ router = APIRouter()
 async def generate_challenge(
     request: ChallengeRequest,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(deps.get_db)
+    db: Session = Depends(get_db)
 ):
     try:
         questions = await AIService.generate_arena_questions(

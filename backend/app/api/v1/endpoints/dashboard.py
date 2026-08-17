@@ -132,7 +132,8 @@ async def get_dashboard_response(
             
             if days_since_last >= 3:
                 if is_workload_empty:
-                    if "<!-- EMPTY_STATE -->" not in last_ai_message.content:
+                    # FIX: Fallback to "" to prevent a 500 server crash if content is null
+                    if "<!-- EMPTY_STATE -->" not in (last_ai_message.content or ""):
                         needs_new_briefing = True
                 else:
                     needs_new_briefing = True
