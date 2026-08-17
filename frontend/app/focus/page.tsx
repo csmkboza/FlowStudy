@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useFlowSound } from "../../lib/FlowSoundContext";
 import { trackEvent } from "../../lib/telemetry";
+import { showToast } from "../../components/GlobalToast";
 
 const WORK_TIME = 25 * 60;
 const BREAK_TIME = 5 * 60;
@@ -27,13 +28,35 @@ export default function FocusModePage() {
 
   const { isPlaying, isMuted, volume, togglePlayback, toggleMute, setVolume, refreshStream, streamStatus, retryStream } = useFlowSound();
 
+  // Flashes the browser tab title when timer finishes on another tab
+  const triggerTabAlert = (alertText: string) => {
+    if (typeof document === "undefined") return;
+    const originalTitle = document.title || "FlowStudy";
+    let toggle = false;
+
+    const interval = setInterval(() => {
+      document.title = toggle ? originalTitle : alertText;
+      toggle = !toggle;
+    }, 1000);
+
+    const cleanup = () => {
+      clearInterval(interval);
+      document.title = originalTitle;
+      window.removeEventListener("focus", cleanup);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+
+    const onVisibility = () => {
+      if (!document.hidden) cleanup();
+    };
+
+    window.addEventListener("focus", cleanup);
+    document.addEventListener("visibilitychange", onVisibility);
+  };
+
   useEffect(() => {
     chimeRef.current = new Audio("https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3");
     chimeRef.current.volume = 0.5;
-
-    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission();
-    }
 
     const savedMode = localStorage.getItem("flowstudy_focus_mode") as "work" | "break" | null;
     if (savedMode) setMode(savedMode);
@@ -110,11 +133,16 @@ export default function FocusModePage() {
               awardFocusXP(earnedXp);
             }
 
-            if (Notification.permission === "granted") {
-              new Notification("FlowStudy Timer", {
-                body: mode === "work" ? `Deep work complete! +${earnedXp} XP. Time for a break.` : "Break is over! Let's get back to it.",
-              });
-            }
+            // Tab flashing & toast alert
+            const alertTitle = mode === "work" ? "⏰ Deep Work Complete!" : "⏰ Break Over!";
+            triggerTabAlert(alertTitle);
+
+            showToast(
+              mode === "work"
+                ? `Deep work complete! +${earnedXp} XP gained. Time for a break.`
+                : "Break is over! Ready to dive back in?",
+              "success"
+            );
           } else {
             setTimeLeft(remaining);
             localStorage.setItem("flowstudy_focus_timeLeft", remaining.toString());
@@ -238,7 +266,7 @@ export default function FocusModePage() {
     <div className="min-h-screen bg-theme-main text-theme-text flex flex-col relative overflow-y-auto custom-scrollbar transition-colors duration-500 selection:bg-theme-primary/30">
       <div className="theme-effect-bg"></div>
 
-      {/* Background */}
+      {/* Ambient Background Glow */}
       <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full blur-[150px] pointer-events-none -z-10 transition-colors duration-1000 ${mode === "work" ? "bg-theme-primary/10" : "bg-green-500/10"}`}></div>
 
       {/* Header */}
@@ -269,7 +297,7 @@ export default function FocusModePage() {
       {/* Main Grid */}
       <div className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-8 px-6 py-8 z-10 min-h-[calc(100vh-120px)]">
 
-        {/* Timer & Audio */}
+        {/* Timer & Audio Column */}
         <div className="flex flex-col gap-8 h-full">
 
           {/* Pomodoro Timer */}
@@ -406,7 +434,7 @@ export default function FocusModePage() {
           </div>
         </div>
 
-        {/* Notes */}
+        {/* Notes Column */}
         <div className="glass-panel min-h-[500px] lg:min-h-0 lg:h-full flex flex-col overflow-hidden relative shadow-2xl">
           <div className="px-6 py-4 border-b border-theme-border bg-black/10 backdrop-blur-md flex justify-between items-center shrink-0">
             <h2 className="text-lg font-bold text-theme-text flex items-center gap-2">
