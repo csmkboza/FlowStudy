@@ -122,8 +122,20 @@ function DashboardContent() {
   const hasFetched = useRef(false);
   const lmsName = dashboardData?.ui_settings?.lms_name || "LMS";
 
+  // FIX: Force apply the saved theme immediately on component mount
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("flowstudy_theme");
+    if (savedTheme) {
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    }
+  }, []);
+
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const currentScrollY = e.currentTarget.scrollTop;
+    
+    // FIX: Add a 40px delta threshold so the header only hides/shows on deliberate scrolling, preventing snapping
+    if (Math.abs(currentScrollY - lastScrollY) < 40) return;
+
     if (currentScrollY > 100 && currentScrollY > lastScrollY) {
       setIsHeaderVisible(false);
     } else {
@@ -253,6 +265,13 @@ function DashboardContent() {
         if (res.ok) {
           const userData = await res.json();
           setUser(userData);
+          
+          // FIX: Ensure the user's database theme is applied to the active window 
+          if (userData.theme) {
+            localStorage.setItem("flowstudy_theme", userData.theme);
+            document.documentElement.setAttribute("data-theme", userData.theme);
+          }
+
           await fetchDashboard(token);
         } else {
           router.push("/login");
@@ -633,7 +652,8 @@ function DashboardContent() {
         syncRequired={dashboardData ? !(dashboardData.canvas_linked && dashboardData.timetable_linked) : false}
       />
 
-      <header className={`w-full max-w-7xl mx-auto px-4 md:px-8 sticky top-4 lg:top-6 z-40 mb-6 transition-transform duration-500 ease-out transform-gpu ${isHeaderVisible ? "translate-y-0" : "-translate-y-[150%] pointer-events-none"}`}>
+      {/* FIX: Header now uses duration-700 and ease-in-out for a smoother, slower collapse */}
+      <header className={`w-full max-w-7xl mx-auto px-4 md:px-8 sticky top-4 lg:top-6 z-40 mb-6 transition-transform duration-700 ease-in-out transform-gpu ${isHeaderVisible ? "translate-y-0" : "-translate-y-[150%] pointer-events-none"}`}>
         <div className="w-full bg-theme-main/40 backdrop-blur-2xl backdrop-saturate-150 border border-white/10 rounded-2xl md:rounded-3xl shadow-[0_8px_32px_rgba(0,0,0,0.15)] px-5 md:px-6 py-4 flex justify-between items-center gap-6">
           <div className="flex items-center gap-4 shrink-0">
             <div>
@@ -801,9 +821,10 @@ function DashboardContent() {
           </div>
 
           <div className="glass-panel p-5 shrink-0 relative overflow-hidden group animate-fade-in-up">
-            <div className="absolute top-0 left-0 w-1 h-full bg-purple-500 opacity-75"></div>
+            {/* FIX: Academic Health Widget uses dynamic css variables based on current theme */}
+            <div className="absolute top-0 left-0 w-1 h-full bg-theme-primary opacity-75"></div>
             <h3 className="text-sm font-bold text-theme-text mb-4 flex items-center gap-2 pl-2">
-              <svg className="w-4 h-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+              <svg className="w-4 h-4 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
               Academic Health
             </h3>
 
@@ -814,7 +835,7 @@ function DashboardContent() {
                   <span className="text-xs font-bold text-theme-text">{dashboardData?.health_stats?.focus_stamina ?? 0}%</span>
                 </div>
                 <div className="h-1.5 w-full bg-black/40 rounded-full overflow-hidden shadow-inner border border-theme-border/50">
-                  <div className="h-full bg-purple-500 rounded-full transition-all duration-1000" style={{ width: `${dashboardData?.health_stats?.focus_stamina ?? 0}%` }}></div>
+                  <div className="h-full bg-theme-primary shadow-xp-glow rounded-full transition-all duration-1000" style={{ width: `${dashboardData?.health_stats?.focus_stamina ?? 0}%` }}></div>
                 </div>
               </div>
 
@@ -845,6 +866,20 @@ function DashboardContent() {
                   </div>
                 </div>
               </div>
+
+              {/* Weakest Concepts */}
+              {dashboardData?.health_stats?.weak_topics && dashboardData.health_stats.weak_topics.length > 0 && (
+                <div>
+                  <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1.5">Top Vulnerabilities</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {dashboardData.health_stats.weak_topics.map((topic, i) => (
+                      <span key={i} className="text-[10px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/30 px-2 py-0.5 rounded-md shadow-sm truncate max-w-[140px]">
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
