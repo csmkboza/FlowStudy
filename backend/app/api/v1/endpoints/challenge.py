@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
+from requests import Session
 from app.schemas.challenge import ChallengeRequest, ChallengeResponse
 from app.api.deps import get_current_user
 from app.models.user import User
 from app.services.ai_service import AIService
+from backend.app.api import deps
 
 router = APIRouter()
 
@@ -10,6 +12,7 @@ router = APIRouter()
 async def generate_challenge(
     request: ChallengeRequest,
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(deps.get_db)
 ):
     try:
         questions = await AIService.generate_arena_questions(
@@ -19,6 +22,8 @@ async def generate_challenge(
             course=request.course,
             level=request.level,
             question_count=request.question_count,
+            user_id=current_user.id,
+            db=db
         )
 
         if isinstance(questions, dict) and "questions" in questions:

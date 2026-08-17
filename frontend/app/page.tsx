@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import dynamic from "next/dynamic";
 import Navbar from "../components/Navbar";
+import { trackEvent } from "../lib/telemetry";
 
 const FeatureGrid = dynamic(() => import('../components/FeatureGrid'), {
   ssr: true,
@@ -147,6 +148,10 @@ export default function HomePage() {
 
           <Link
             href={isLoggedIn ? "/dashboard" : "/register"}
+            onClick={() => trackEvent("cta_clicked", { 
+              destination: isLoggedIn ? "dashboard" : "register",
+              source: "hero_section" 
+            })}
             className="inline-block mt-2 w-full max-w-[200px] px-6 py-3.5 text-sm font-bold bg-theme-primary text-[var(--btn-text)] rounded-xl shadow-xp-glow active:scale-95 transition-all"
           >
             {isLoggedIn ? "Go to Dashboard" : "Get Started"}

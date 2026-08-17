@@ -8,6 +8,7 @@ import Navbar from "../../components/Navbar";
 import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
 import { showToast } from "../../components/GlobalToast";
 import { useFlowSound } from "../../lib/FlowSoundContext";
+import { trackEvent } from "../../lib/telemetry";
 
 type CalendarEvent = { title: string; start_time: string; end_time?: string | null; location: string; };
 type DashboardAssignment = { id: number; title: string; module: string; deadline: string; };
@@ -19,6 +20,13 @@ type DashboardData = {
   canvas_linked?: boolean; timetable_linked?: boolean;
   calendar_events?: CalendarEvent[]; upcoming_deadlines?: DashboardAssignment[];
   ui_settings?: DashboardUiSettings;
+  health_stats?: {
+    focus_stamina: number;
+    weak_topics: string[];
+    task_velocity: string;
+    current_streak: number;
+    active_days_this_week: number;
+  };
 };
 
 type ChatMutation = { type: string; new_status?: string; };
@@ -257,7 +265,6 @@ function DashboardContent() {
     fetchUserProfile();
   }, [router, lmsName]);
 
-  // Derived topic suggestions (no cascading setState in effect)
   const topicSuggestions = (() => {
     if (!arenaConfig.module || !dashboardData) return [];
     const mod = arenaConfig.module.toLowerCase();
@@ -384,7 +391,10 @@ function DashboardContent() {
             const statusKey = mutation.new_status;
             const readableStatus = statusKey ? statusMap[statusKey] || statusKey : "the task";
             showToast(`AI Agent moved a task to ${readableStatus}`, 'ai');
-
+            trackEvent("ai_agent_mutation_executed", {
+              mutation_type: "UPDATE_TASK",
+              new_status: mutation.new_status
+            });
             setDashboardData((prev) => {
               if (!prev) return prev;
               const isCompleting = mutation.new_status === "completed";
@@ -419,6 +429,10 @@ function DashboardContent() {
           completed_assignments: (prev?.completed_assignments ?? 0) + 1,
         }));
         showToast("Assignment marked as complete", "success");
+        trackEvent("task_completed", {
+          assignment_id: assignmentId,
+          source: "dashboard_widget"
+        });
       }
     } catch {
       showToast("Failed to update assignment status", "error");
@@ -786,6 +800,54 @@ function DashboardContent() {
             </div>
           </div>
 
+          <div className="glass-panel p-5 shrink-0 relative overflow-hidden group animate-fade-in-up">
+            <div className="absolute top-0 left-0 w-1 h-full bg-purple-500 opacity-75"></div>
+            <h3 className="text-sm font-bold text-theme-text mb-4 flex items-center gap-2 pl-2">
+              <svg className="w-4 h-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+              Academic Health
+            </h3>
+
+            <div className="space-y-4 pl-2">
+              <div>
+                <div className="flex justify-between items-end mb-1">
+                  <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider">Focus Stamina</span>
+                  <span className="text-xs font-bold text-theme-text">{dashboardData?.health_stats?.focus_stamina ?? 0}%</span>
+                </div>
+                <div className="h-1.5 w-full bg-black/40 rounded-full overflow-hidden shadow-inner border border-theme-border/50">
+                  <div className="h-full bg-purple-500 rounded-full transition-all duration-1000" style={{ width: `${dashboardData?.health_stats?.focus_stamina ?? 0}%` }}></div>
+                </div>
+              </div>
+
+              {/* Workload Velocity & Consistency */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1">Task Velocity</span>
+                  <span className="text-[11px] font-bold text-theme-text bg-black/20 px-2.5 py-1 rounded-md border border-theme-border inline-block shadow-sm">
+                    {dashboardData?.health_stats?.task_velocity || "Analyzing..."}
+                  </span>
+                </div>
+
+                {/* Consistency Tracker */}
+                <div>
+                  <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1">Consistency</span>
+                  <div className="flex flex-col gap-1.5 items-start">
+                    <span className="text-[11px] font-bold text-theme-text bg-black/20 px-2.5 py-1 rounded-md border border-theme-border inline-block shadow-sm">
+                      {dashboardData?.health_stats?.active_days_this_week || 0}/7 Days Active
+                    </span>
+                    {(dashboardData?.health_stats?.current_streak ?? 0) > 1 && (
+                      <span className="text-[11px] font-bold text-orange-400 bg-orange-500/10 px-2.5 py-1 rounded-md border border-orange-500/30 shadow-sm flex items-center gap-1.5 animate-fade-in-up">
+                        <svg className="w-3.5 h-3.5 text-orange-500 shrink-0 drop-shadow-[0_0_5px_rgba(249,115,22,0.8)]" fill="currentColor" viewBox="0 0 24 24">
+                          <path fillRule="evenodd" d="M12.963 2.286a.75.75 0 00-1.071-.136 9.742 9.742 0 00-3.539 6.177A7.547 7.547 0 016.648 6.61a.75.75 0 00-1.152.082A9 9 0 1015.68 4.534a7.46 7.46 0 01-2.717-2.248zM15.75 14.25a3.75 3.75 0 11-7.313-1.172c.628.465 1.35.81 2.133 1a5.99 5.99 0 011.925-3.545 3.75 3.75 0 013.255 3.717z" clipRule="evenodd" />
+                        </svg>
+                        {dashboardData?.health_stats?.current_streak} Day Streak
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="glass-panel p-5 flex flex-col h-[350px] lg:h-auto lg:flex-1 min-h-0 overflow-hidden">
             <h3 className="text-sm font-bold text-theme-text mb-4 flex items-center justify-between shrink-0">
               Upcoming Classes
@@ -884,7 +946,10 @@ function DashboardContent() {
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 11a8.1 8.1 0 0 0-14.7-4.7L3 8m0 0V3m0 5h5m-4 5a8.1 8.1 0 0 0 14.7 4.7L21 16m0 0v5m0-5h-5" /></svg>
               </button>
               <button
-                onClick={toggleAudio}
+                onClick={() => {
+                  trackEvent("flowsound_toggled", { is_playing: !isAudioPlaying });
+                  toggleAudio();
+                }}
                 className="w-10 h-10 shrink-0 rounded-full bg-theme-primary text-[var(--btn-text)] flex items-center justify-center shadow-xp-glow hover:opacity-90 active:scale-95 transition-all"
               >
                 {isAudioPlaying ? (
@@ -1015,6 +1080,25 @@ function DashboardContent() {
               <button onClick={() => setShowArenaSetup(false)} className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
             </div>
             <div className="space-y-4">
+
+              <div>
+                <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Review Mode</label>
+                <div className="flex gap-2 p-1 glass-panel !bg-black/20 !border-theme-border/50 rounded-xl mb-4">
+                  <button
+                    onClick={() => setArenaConfig(prev => ({ ...prev, topics: "adaptive" }))}
+                    className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics === "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
+                  >
+                    Adaptive
+                  </button>
+                  <button
+                    onClick={() => setArenaConfig(prev => ({ ...prev, topics: prev.topics === "adaptive" ? "" : prev.topics }))}
+                    className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics !== "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
+                  >
+                    Manual
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Module / Subject</label>
                 {availableModules.length > 0 && !arenaConfig.isCustomModule ? (
@@ -1031,39 +1115,41 @@ function DashboardContent() {
                 )}
               </div>
 
-              <div className="relative">
-                <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
-                <input
-                  type="text"
-                  placeholder="List key concepts to focus the AI..."
-                  className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500"
-                  value={arenaConfig.topics}
-                  onChange={(e) => {
-                    setArenaConfig({ ...arenaConfig, topics: e.target.value });
-                    setShowTopicSuggestions(true);
-                  }}
-                  onFocus={() => setShowTopicSuggestions(true)}
-                  onBlur={() => setTimeout(() => setShowTopicSuggestions(false), 200)}
-                />
+              {arenaConfig.topics !== "adaptive" && (
+                <div className="relative animate-fade-in-up">
+                  <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
+                  <input
+                    type="text"
+                    placeholder="List key concepts to focus the AI..."
+                    className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500"
+                    value={arenaConfig.topics}
+                    onChange={(e) => {
+                      setArenaConfig({ ...arenaConfig, topics: e.target.value });
+                      setShowTopicSuggestions(true);
+                    }}
+                    onFocus={() => setShowTopicSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowTopicSuggestions(false), 200)}
+                  />
 
-                {showTopicSuggestions && filteredTopics.length > 0 && (
-                  <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar border border-theme-border rounded-xl p-2 bg-theme-panel backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-                    <div className="px-3 py-1.5 text-[10px] font-bold text-theme-primary uppercase tracking-wider">
-                      Suggested from {arenaConfig.module || "your schedule"}
+                  {showTopicSuggestions && filteredTopics.length > 0 && (
+                    <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar border border-theme-border rounded-xl p-2 bg-theme-panel backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+                      <div className="px-3 py-1.5 text-[10px] font-bold text-theme-primary uppercase tracking-wider">
+                        Suggested from {arenaConfig.module || "your schedule"}
+                      </div>
+                      {filteredTopics.map(topic => (
+                        <button
+                          type="button"
+                          key={topic}
+                          onClick={() => handleTopicSelect(topic)}
+                          className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
+                        >
+                          {topic}
+                        </button>
+                      ))}
                     </div>
-                    {filteredTopics.map(topic => (
-                      <button
-                        type="button"
-                        key={topic}
-                        onClick={() => handleTopicSelect(topic)}
-                        className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
-                      >
-                        {topic}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Difficulty</label>
@@ -1072,7 +1158,25 @@ function DashboardContent() {
                 </div>
               </div>
             </div>
-            <button onClick={() => router.push(`/challenge?module=${encodeURIComponent(arenaConfig.module)}&topics=${encodeURIComponent(arenaConfig.topics)}&diff=${arenaConfig.diff}`)} className="w-full mt-8 py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-95" disabled={!arenaConfig.module || !arenaConfig.topics}>Initialize Engine</button>
+
+            <button
+              onClick={() => {
+                trackEvent("arena_setup_completed", {
+                  module: arenaConfig.module,
+                  difficulty: arenaConfig.diff,
+                  is_custom_module: arenaConfig.isCustomModule,
+                  is_adaptive: arenaConfig.topics === "adaptive"
+                });
+                router.push(`/challenge?module=${encodeURIComponent(arenaConfig.module)}&topics=${encodeURIComponent(arenaConfig.topics)}&diff=${arenaConfig.diff}`);
+              }}
+              className="w-full mt-8 py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-95 flex justify-center items-center gap-2"
+              disabled={!arenaConfig.module || (!arenaConfig.topics && arenaConfig.topics !== "adaptive")}
+            >
+              {arenaConfig.topics === "adaptive" && (
+                <svg className="w-5 h-5 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+              )}
+              Initialize Engine
+            </button>
           </div>
         </div>
       )}

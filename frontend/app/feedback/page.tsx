@@ -3,13 +3,14 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
+import { trackEvent } from "../../lib/telemetry";
 
 declare global {
   interface Window {
     turnstile?: {
       render: (selector: string, options: Record<string, unknown>) => string;
       reset: (widgetId: string) => void;
-      remove: (widgetId: string) => void; // Added remove method
+      remove: (widgetId: string) => void; 
     };
   }
 }
@@ -26,7 +27,7 @@ export default function FeedbackPage() {
   // Anti-Bot States
   const [websiteHp, setWebsiteHp] = useState("");
   const [token, setToken] = useState("");
-  const widgetIdRef = useRef<string | null>(null); // Stores the specific Turnstile widget ID
+  const widgetIdRef = useRef<string | null>(null); 
   
   // Hidden Context State
   const [course, setCourse] = useState("Unknown");
@@ -104,7 +105,6 @@ export default function FeedbackPage() {
       }
     }, 100);
 
-    // Cleanup phase: remove interval AND destroy the Turnstile widget
     return () => {
       clearInterval(interval);
       if (window.turnstile && widgetIdRef.current) {
@@ -161,6 +161,12 @@ export default function FeedbackPage() {
 
       setIsSuccess(true);
       
+      trackEvent("feedback_submitted", {
+        feedback_type: type,
+        course: course,
+        message_length: message.length
+      });
+      
       setTimeout(() => {
         router.push("/dashboard");
       }, 2000);
@@ -168,10 +174,9 @@ export default function FeedbackPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unknown error occurred.");
       
-      // Pass the specific widget ID to the reset function
       if (window.turnstile && widgetIdRef.current) {
         window.turnstile.reset(widgetIdRef.current);
-        setToken(""); // Clear the dead token
+        setToken(""); 
       }
     } finally {
       setIsSubmitting(false);

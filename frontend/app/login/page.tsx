@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { showToast } from "../../components/GlobalToast"; // Assuming same path as register
+import { showToast } from "../../components/GlobalToast"; 
+import { trackEvent } from "../../lib/telemetry";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -40,13 +41,16 @@ export default function LoginPage() {
 
       const data = await response.json();
 
-      // Standardize token storage
       localStorage.setItem("flowstudy_token", data.access_token);
       localStorage.setItem("token", data.access_token);
 
+      trackEvent("user_login", { 
+        success: true,
+        source: "standard_email_auth"
+      });
+
       showToast("Authentication successful.", "success");
       
-      // Prefetch and route
       router.prefetch("/dashboard");
       router.push("/dashboard");
 
@@ -54,6 +58,11 @@ export default function LoginPage() {
       const errorMessage = err instanceof Error ? err.message : "An unexpected error occurred during authentication.";
       setError(errorMessage);
       showToast(errorMessage, "error");
+
+      trackEvent("user_login", { 
+        success: false,
+        error_type: errorMessage.includes("Invalid") ? "invalid_credentials" : "system_error"
+      });
     } finally {
       setIsLoading(false);
     }

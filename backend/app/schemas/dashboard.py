@@ -1,7 +1,14 @@
-from pydantic import BaseModel
 from typing import List, Optional
+from pydantic import BaseModel
 from app.schemas.assignment import AssignmentResponse
 from app.schemas.event import CalendarEvent
+
+class HealthStats(BaseModel):
+    focus_stamina: int = 0
+    weak_topics: List[str] = []
+    task_velocity: str = "Analyzing..."
+    current_streak: int = 0
+    active_days_this_week: int = 0
 
 class DashboardSummary(BaseModel):
     total_pending: int
@@ -20,3 +27,7 @@ class DashboardResponse(BaseModel):
     user_email: Optional[str] = None
     canvas_linked: bool = False
     timetable_linked: bool = False
+    health_stats: Optional[HealthStats] = None
+
+    class Config:
+        from_attributes = True

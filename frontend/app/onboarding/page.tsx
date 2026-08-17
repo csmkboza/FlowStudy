@@ -2,8 +2,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { DEGREE_TYPES, normalizeProgramCourse, PROGRAM_SUBJECTS } from "../../lib/programCourse";
+import { trackEvent } from "../../lib/telemetry";
 
-// Define strict typing for the University object
 type UniversityOption = {
   id: string;
   name: string;
@@ -12,7 +12,6 @@ type UniversityOption = {
   timetable_placeholder?: string;
 };
 
-// The fallback object for unlisted universities
 const OTHER_UNIVERSITY: UniversityOption = {
   id: "other",
   name: "Other / Not Listed",
@@ -29,7 +28,7 @@ export default function OnboardingPage() {
   const [universities, setUniversities] = useState<UniversityOption[]>([]);
   const [selectedUni, setSelectedUni] = useState<UniversityOption | null>(null);
   
-  // New Course/Degree States
+  // Course/Degree States
   const [degreeType, setDegreeType] = useState("");
   const [courseName, setCourseName] = useState("");
   const [showCourseSuggestions, setShowCourseSuggestions] = useState(false);
@@ -38,7 +37,6 @@ export default function OnboardingPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
-  // Fetch the university list on mount
   useEffect(() => {
     const fetchUniversities = async () => {
       const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
@@ -67,7 +65,6 @@ export default function OnboardingPage() {
     fetchUniversities();
   }, [router]);
 
-  // Live filter the universities based on the search query
   const filteredUniversities = useMemo(() => {
     const lowerQuery = searchQuery.toLowerCase();
     const filtered = universities.filter(uni =>
@@ -76,7 +73,6 @@ export default function OnboardingPage() {
     return [...filtered, OTHER_UNIVERSITY];
   }, [searchQuery, universities]);
 
-  // Live filter standard subjects
   const filteredSubjects = useMemo(() => {
     if (!courseName) return [];
     return PROGRAM_SUBJECTS.filter(subject => 
@@ -99,7 +95,6 @@ export default function OnboardingPage() {
     setError("");
 
     try {
-      // 1. Save University
       const uniRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/university`, {
         method: "PATCH",
         headers: {
@@ -113,7 +108,6 @@ export default function OnboardingPage() {
 
       if (!uniRes.ok) throw new Error("Failed to save your university selection");
 
-      // 2. Save Normalized Course & Sync Theme
       const currentTheme = localStorage.getItem('flowstudy_theme') || 'default';
       const normalizedCourse = normalizeProgramCourse(degreeType, courseName);
       
@@ -131,7 +125,11 @@ export default function OnboardingPage() {
 
       if (!profileRes.ok) throw new Error("Failed to finalize workspace settings");
 
-      // Send users to their new dashboard
+      trackEvent("onboarding_completed", {
+        university_name: selectedUni.name,
+        degree_type: degreeType,
+        course_name: normalizedCourse
+      });
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unexpected error occurred.");

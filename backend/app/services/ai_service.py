@@ -1,12 +1,15 @@
 import json
 import os
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv, find_dotenv
 from fastapi import HTTPException
 from google import genai
 from google.genai import types
+from sqlalchemy.orm import Session
 
 from app.models.assignment import Assignment
+from app.models.telemetry import TelemetryEvent
 from app.services.ics_parser import ICSParserService
 
 load_dotenv(find_dotenv())
@@ -27,6 +30,71 @@ def update_kanban_status(task_id: str, new_status: str) -> dict:
     }
 
 class AIService:
+
+    @staticmethod
+    def _get_telemetry_insights(user_id: int, db: Session) -> str:
+        """Synthesizes raw telemetry into a behavioral profile for the AI."""
+        cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+        events = db.query(TelemetryEvent).filter(
+            TelemetryEvent.user_id == user_id,
+            TelemetryEvent.timestamp >= cutoff
+        ).all()
+
+        if not events:
+            return "--- ACADEMIC BEHAVIOR PROFILE ---\nNo telemetry data available yet."
+
+        completed_sessions = 0
+        aborted_sessions = 0
+        failed_topics = {}
+        completion_days = []
+
+        for event in events:
+            data = event.event_data or {}
+            
+            if event.event_type == "session_completed":
+                completed_sessions += 1
+            elif event.event_type == "session_aborted":
+                aborted_sessions += 1
+                
+            elif event.event_type == "question_answered":
+                if not data.get("is_correct", True):
+                    topic = data.get("concept") or data.get("module") or "Unknown"
+                    failed_topics[topic] = failed_topics.get(topic, 0) + 1
+                    
+            elif event.event_type == "task_completed":
+                days = data.get("days_until_deadline")
+                if days is not None:
+                    completion_days.append(int(days))
+
+        insights = "--- ACADEMIC BEHAVIOR PROFILE (Last 14 Days) ---\n"
+        
+        total_sessions = completed_sessions + aborted_sessions
+        if total_sessions > 0:
+            completion_rate = int((completed_sessions / total_sessions) * 100)
+            insights += f"- Focus Stamina: {completion_rate}% session completion rate ({completed_sessions}/{total_sessions} focus blocks finished without breaking).\n"
+        else:
+            insights += "- Focus Stamina: No focus blocks recorded recently.\n"
+
+        if failed_topics:
+            top_failed = sorted(failed_topics.items(), key=lambda x: x[1], reverse=True)[:3]
+            gap_str = ", ".join([f"'{k}' ({v} mistakes)" for k, v in top_failed])
+            insights += f"- Knowledge Gaps: Frequently struggles with {gap_str} in the Challenge Arena.\n"
+        else:
+            insights += "- Knowledge Gaps: Insufficient challenge data to determine weaknesses.\n"
+
+        if completion_days:
+            avg_days = sum(completion_days) / len(completion_days)
+            if avg_days > 1:
+                velocity = f"Highly Proactive (completes tasks ~{avg_days:.1f} days early)."
+            elif avg_days >= 0:
+                velocity = "On-Time (completes tasks on the exact deadline)."
+            else:
+                velocity = "Last-Minute / Overdue (finishes tasks after deadlines pass)."
+            insights += f"- Workload Velocity: {velocity}\n"
+        else:
+            insights += "- Workload Velocity: No completed assignments tracked yet.\n"
+
+        return insights
 
     @staticmethod
     async def _generate_content(
@@ -56,8 +124,8 @@ class AIService:
         )
     
     @staticmethod
-    async def get_dashboard_context(current_user, db) -> str:
-        """Fetches live schedule and assignment data to inject into the AI's context."""
+    async def get_dashboard_context(current_user, db: Session) -> str:
+        """Fetches live schedule, assignment data, and behavioral telemetry to inject into the AI's context."""
         assignments = db.query(Assignment).filter(Assignment.user_id == current_user.id).all()
         timetable = []
         
@@ -69,7 +137,11 @@ class AIService:
             raw_timetable = await ICSParserService.fetch_ics_data(current_user.timetable_ics_url)
             timetable = ICSParserService.parse_timetable_events(raw_timetable)
 
-        context = f"User: {current_user.name}\n\n--- ACTIVE WORKLOAD ---\n"
+        context = f"User: {current_user.name}\n\n"
+        
+        context += AIService._get_telemetry_insights(current_user.id, db) + "\n\n"
+        
+        context += "--- ACTIVE WORKLOAD ---\n"
         if not assignments:
             context += "No upcoming deadlines.\n"
         else:
@@ -86,7 +158,7 @@ class AIService:
         return context
 
     @staticmethod
-    async def generate_chat_response(current_user, db, user_message: str) -> dict:
+    async def generate_chat_response(current_user, db: Session, user_message: str) -> dict:
         live_context = await AIService.get_dashboard_context(current_user, db)
         uni_name = current_user.university_name if current_user.university_name else "a UK University"
         
@@ -97,14 +169,18 @@ class AIService:
         - Name: {current_user.name}
         - University: {uni_name}
         
-        COMMUNICATION PROTOCOL:
+        LIVE DATA AND BEHAVIOR:
+        {live_context}
+        
+        COMMUNICATION PROTOCOL & COACHING STRATEGY:
         - Act as a highly organized, encouraging, and strategic academic mentor.
         - Tailor your advice to the UK university system (e.g., understanding modules, lectures, seminars, and coursework).
         - Break down overwhelming workloads into manageable, actionable steps.
-        - Be concise, direct, and focused on helping the student optimize their time and cognitive load.
-        
-        LIVE DATA:
-        {live_context}
+        - BEHAVIORAL COACHING: You must proactively use the ACADEMIC BEHAVIOR PROFILE to personalize your advice:
+          1. If their 'Focus Stamina' is low (<50%), explicitly recommend shorter 15-20 minute focus blocks instead of long study sessions.
+          2. If 'Knowledge Gaps' are detected, suggest they open the 'Challenge Arena' to specifically review those failed concepts.
+          3. If their 'Workload Velocity' is "Last-Minute", aggressively push them to start their upcoming deadlines right now.
+        - Be concise, direct, and focused on optimizing their time and cognitive load.
         
         CAPABILITIES:
         If the user indicates they have started or finished a task, use the `update_kanban_status` tool to move the assignment ID to 'in-progress' or 'completed'.
@@ -162,24 +238,78 @@ class AIService:
             return "Welcome to FlowStudy. Your command center is ready."
 
     @staticmethod
-    async def generate_arena_questions(module_name: str, topics: list, diff: str, course: str, level: int, question_count=5) -> dict:
+    async def generate_arena_questions(
+        module_name: str, 
+        topics: list, 
+        diff: str, 
+        course: str, 
+        level: int, 
+        question_count=5, 
+        user_id: int = None, 
+        db: Session = None
+    ) -> dict:
         try:
+            target_topics = topics
+            if (not target_topics or target_topics == ["adaptive"] or target_topics == [""]) and user_id and db:
+                weak_topics = AIService._get_user_weak_topics(user_id, module_name, db)
+                if weak_topics:
+                    target_topics = weak_topics
+                else:
+                    target_topics = ["Core Concepts & Fundamental Principles"] 
+
             diff_guide = "Make the questions straightforward and foundational." if diff == "easy" else \
                          "Make the questions academically standard for undergraduates. Avoid overly obscure technical trivia." if diff == "medium" else \
                          "Make the questions highly advanced, focusing on edge cases and deep theory."
 
-            sys_instruct = f"You are the FlowStudy Challenge Engine. The user is a Level {level} student studying {course}. Generate {question_count} multiple-choice questions for the module '{module_name}' focusing on {', '.join(topics)}. DIFFICULTY: {diff}. {diff_guide} Return ONLY valid JSON matching this schema: {{ 'questions': [ {{ 'id': int, 'type': 'multiple-choice', 'question': str, 'options': [str, str, str, str], 'correctAnswer': str, 'explanation': str }} ] }}"
+            sys_instruct = f"""
+            You are the FlowStudy Challenge Engine. The user is a Level {level} student studying {course}. 
+            Generate {question_count} multiple-choice questions for the module '{module_name}' focusing intensely on these specific weak areas: {', '.join(target_topics)}. 
+            DIFFICULTY: {diff}. {diff_guide} 
+            Return ONLY valid JSON matching this schema: 
+            {{ 
+              'questions': [ 
+                {{ 
+                  'id': int, 
+                  'type': 'multiple-choice', 
+                  'question': str, 
+                  'options': [str, str, str, str], 
+                  'correctAnswer': str, 
+                  'explanation': str 
+                }} 
+              ] 
+            }}
+            """
             
             response = client.models.generate_content(
                 model="gemini-3.5-flash-lite", 
-                contents="Generate the JSON payload.",
+                contents="Generate the adaptive JSON payload targeting these knowledge gaps.",
                 config={
                     "system_instruction": sys_instruct,
                     "response_mime_type": "application/json"
                 }
             )
-            import json
             return json.loads(response.text)
         except Exception as e:
             print(f"Arena Error: {e}")
-            raise HTTPException(status_code=500, detail="Arena generation failed.")
+            raise HTTPException(status_code=500, detail="Adaptive arena generation failed.")
+
+    @staticmethod
+    def _get_user_weak_topics(user_id: int, module_name: str, db: Session, limit: int = 3) -> list[str]:
+        """Queries telemetry to find the user's most frequently failed concepts for a module."""
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30) 
+        events = db.query(TelemetryEvent).filter(
+            TelemetryEvent.user_id == user_id,
+            TelemetryEvent.event_type == "question_answered",
+            TelemetryEvent.timestamp >= cutoff
+        ).all()
+
+        failed_counts = {}
+        for event in events:
+            data = event.event_data or {}
+            if data.get("module", "").lower() == module_name.lower() and not data.get("is_correct", True):
+                topic = data.get("concept") or data.get("topic")
+                if topic:
+                    failed_counts[topic] = failed_counts.get(topic, 0) + 1
+
+        sorted_weaknesses = sorted(failed_counts.items(), key=lambda x: x[1], reverse=True)
+        return [topic for topic, count in sorted_weaknesses[:limit]]

@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { showToast } from "../../components/GlobalToast";
+import { trackEvent } from "../../lib/telemetry";
 
-const isUniversityEmail = (value: string) => /@.+\.ac\.uk$/i.test(value.trim());
+const isUniversityEmail = (value: string) => /@(?:.+\.ac\.uk|bpp\.com)$/i.test(value.trim());
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -34,7 +35,7 @@ export default function RegisterPage() {
     }
 
     if (!isUniversityEmail(email)) {
-      const message = "Use a valid university email ending in .ac.uk.";
+      const message = "Use a valid university email ending in .ac.uk (or bpp.com).";
       setEmailError(message);
       setError(message);
       showToast(message, "error");
@@ -64,7 +65,10 @@ export default function RegisterPage() {
       showToast("OTP sent to your university email.", "success");
       sessionStorage.setItem("flowstudy_temp_reg", JSON.stringify({ name, email, password }));
       
-      // Prefetch and push for instant navigation
+      trackEvent("registration_attempted", {
+        email_domain: email.split("@")[1]
+      });
+
       router.prefetch("/verify-registration");
       router.push("/verify-registration");
 

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { showToast } from "../../components/GlobalToast";
+import { trackEvent } from "../../lib/telemetry";
 
 export default function VerifyRegistrationPage() {
   const router = useRouter();
@@ -45,11 +46,14 @@ export default function VerifyRegistrationPage() {
         throw new Error(errorData.detail || "Verification failed");
       }
 
+      trackEvent("registration_verified", {
+        email_domain: tempData.email.split("@")[1]
+      });
+
       sessionStorage.removeItem("flowstudy_temp_reg");
       
       showToast("Registration successful! Redirecting to login...", "success");
 
-      // Prefetch and push for instant navigation
       router.prefetch("/login");
       setTimeout(() => {
         router.push("/login?verified=true");
