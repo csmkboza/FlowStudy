@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import SettingsModal, { isValidIcsLink } from "./SettingsModal";
@@ -20,6 +20,10 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
 
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+  
+  // FIX: Introduce a staged theme state for live previews inside the modal
+  const [stagedTheme, setStagedTheme] = useState("default");
+  
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [dashboardData, setDashboardData] = useState<Record<string, unknown> | null>(null);
   const [canvasUrl, setCanvasUrl] = useState("");
@@ -47,6 +51,13 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
     () => "default"
   );
 
+  // FIX: Ensure staged theme matches the active theme when the modal is opened
+  useEffect(() => {
+    if (isThemeModalOpen) {
+      setStagedTheme(currentTheme);
+    }
+  }, [isThemeModalOpen, currentTheme]);
+
   const handleLogout = () => {
     localStorage.removeItem("flowstudy_token");
     localStorage.removeItem("token");
@@ -60,19 +71,30 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
   const handleSaveTheme = async () => {
     try {
       const token = localStorage.getItem("flowstudy_token");
-      localStorage.setItem('flowstudy_theme', currentTheme);
-      document.documentElement.setAttribute('data-theme', currentTheme);
+      
+      // FIX: Save the staged theme to local storage instead of the stale currentTheme
+      localStorage.setItem('flowstudy_theme', stagedTheme);
+      document.documentElement.setAttribute('data-theme', stagedTheme);
+      
+      // Trigger a storage event manually so useSyncExternalStore updates across the app instantly
+      window.dispatchEvent(new Event("storage"));
 
       if (token) {
         await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings`, {
           method: "PUT",
           headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-          body: JSON.stringify({ theme: currentTheme })
+          body: JSON.stringify({ theme: stagedTheme })
         });
       }
     } catch (e) {
       console.error("Failed to save theme", e);
     }
+    setIsThemeModalOpen(false);
+  };
+
+  const handleCancelTheme = () => {
+    // FIX: Revert the DOM back to the true saved theme if the user clicks X
+    document.documentElement.setAttribute('data-theme', currentTheme);
     setIsThemeModalOpen(false);
   };
 
@@ -344,7 +366,7 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
 
             <div className="mt-auto flex flex-col gap-2 border-t border-theme-border pt-4 pb-2 px-4">
               <button onClick={() => { setIsNavOpen(false); setTimeout(() => setIsThemeModalOpen(true), 120); }} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-theme-text hover:bg-black/20 rounded-xl transition-all w-full text-left border border-transparent hover:border-theme-border">
-                <svg className="w-5 h-5 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
+                <svg className="w-5 h-5 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
                 Appearance
               </button>
               <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-red-500 hover:bg-red-500/10 rounded-xl transition-all w-full text-left border border-transparent hover:border-red-500/30">
@@ -374,10 +396,10 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
 
       {isThemeModalOpen && (
         <ThemeModal
-          currentTheme={currentTheme}
-          setCurrentTheme={async () => {}}
+          currentTheme={stagedTheme}
+          setCurrentTheme={setStagedTheme}
           handleSaveTheme={handleSaveTheme}
-          closeModal={() => setIsThemeModalOpen(false)}
+          closeModal={handleCancelTheme}
         />
       )}
 
