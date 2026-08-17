@@ -122,7 +122,6 @@ function DashboardContent() {
   const hasFetched = useRef(false);
   const lmsName = dashboardData?.ui_settings?.lms_name || "LMS";
 
-  // FIX: Force apply the saved theme immediately on component mount
   useEffect(() => {
     const savedTheme = localStorage.getItem("flowstudy_theme");
     if (savedTheme) {
@@ -133,15 +132,19 @@ function DashboardContent() {
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const currentScrollY = e.currentTarget.scrollTop;
     
-    // FIX: Add a 40px delta threshold so the header only hides/shows on deliberate scrolling, preventing snapping
-    if (Math.abs(currentScrollY - lastScrollY) < 40) return;
-
-    if (currentScrollY > 100 && currentScrollY > lastScrollY) {
-      setIsHeaderVisible(false);
-    } else {
+    if (currentScrollY < 60) {
       setIsHeaderVisible(true);
+      setLastScrollY(currentScrollY);
+      return;
     }
-    setLastScrollY(currentScrollY);
+
+    const isScrollingDown = currentScrollY > lastScrollY;
+    const scrollDifference = Math.abs(currentScrollY - lastScrollY);
+
+    if (scrollDifference > 15) {
+      setIsHeaderVisible(!isScrollingDown);
+      setLastScrollY(currentScrollY);
+    }
   };
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -821,21 +824,29 @@ function DashboardContent() {
           </div>
 
           <div className="glass-panel p-5 shrink-0 relative overflow-hidden group animate-fade-in-up">
-            {/* FIX: Academic Health Widget uses dynamic css variables based on current theme */}
             <div className="absolute top-0 left-0 w-1 h-full bg-theme-primary opacity-75"></div>
-            <h3 className="text-sm font-bold text-theme-text mb-4 flex items-center gap-2 pl-2">
-              <svg className="w-4 h-4 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-              Academic Health
-            </h3>
+            <div className="flex justify-between items-center mb-4 pl-2">
+              <h3 className="text-sm font-bold text-theme-text flex items-center gap-2">
+                <svg className="w-4 h-4 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                Academic Health
+              </h3>
+              {(!dashboardData?.health_stats || dashboardData.health_stats.focus_stamina === 0) && (
+                <span className="text-[9px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/20 px-2 py-0.5 rounded-full uppercase tracking-widest animate-pulse">
+                  Example Data
+                </span>
+              )}
+            </div>
 
             <div className="space-y-4 pl-2">
               <div>
                 <div className="flex justify-between items-end mb-1">
                   <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider">Focus Stamina</span>
-                  <span className="text-xs font-bold text-theme-text">{dashboardData?.health_stats?.focus_stamina ?? 0}%</span>
+                  <span className="text-xs font-bold text-theme-text">
+                    {dashboardData?.health_stats?.focus_stamina || 75}%
+                  </span>
                 </div>
                 <div className="h-1.5 w-full bg-black/40 rounded-full overflow-hidden shadow-inner border border-theme-border/50">
-                  <div className="h-full bg-theme-primary shadow-xp-glow rounded-full transition-all duration-1000" style={{ width: `${dashboardData?.health_stats?.focus_stamina ?? 0}%` }}></div>
+                  <div className="h-full bg-theme-primary shadow-xp-glow rounded-full transition-all duration-1000" style={{ width: `${dashboardData?.health_stats?.focus_stamina || 75}%` }}></div>
                 </div>
               </div>
 
@@ -844,7 +855,7 @@ function DashboardContent() {
                 <div>
                   <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1">Task Velocity</span>
                   <span className="text-[11px] font-bold text-theme-text bg-black/20 px-2.5 py-1 rounded-md border border-theme-border inline-block shadow-sm">
-                    {dashboardData?.health_stats?.task_velocity || "Analyzing..."}
+                    {dashboardData?.health_stats?.task_velocity === "Analyzing..." ? "Ahead (~1.5d early)" : dashboardData?.health_stats?.task_velocity}
                   </span>
                 </div>
 
@@ -853,14 +864,14 @@ function DashboardContent() {
                   <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1">Consistency</span>
                   <div className="flex flex-col gap-1.5 items-start">
                     <span className="text-[11px] font-bold text-theme-text bg-black/20 px-2.5 py-1 rounded-md border border-theme-border inline-block shadow-sm">
-                      {dashboardData?.health_stats?.active_days_this_week || 0}/7 Days Active
+                      {dashboardData?.health_stats?.active_days_this_week || 4}/7 Days Active
                     </span>
-                    {(dashboardData?.health_stats?.current_streak ?? 0) > 1 && (
-                      <span className="text-[11px] font-bold text-orange-400 bg-orange-500/10 px-2.5 py-1 rounded-md border border-orange-500/30 shadow-sm flex items-center gap-1.5 animate-fade-in-up">
-                        <svg className="w-3.5 h-3.5 text-orange-500 shrink-0 drop-shadow-[0_0_5px_rgba(249,115,22,0.8)]" fill="currentColor" viewBox="0 0 24 24">
+                    {((dashboardData?.health_stats?.current_streak ?? 3) > 1) && (
+                      <span className="text-[11px] font-bold text-theme-primary bg-theme-primary/10 px-2.5 py-1 rounded-md border border-theme-primary/30 shadow-sm flex items-center gap-1.5 animate-fade-in-up">
+                        <svg className="w-3.5 h-3.5 text-theme-primary shrink-0 drop-shadow-md" fill="currentColor" viewBox="0 0 24 24">
                           <path fillRule="evenodd" d="M12.963 2.286a.75.75 0 00-1.071-.136 9.742 9.742 0 00-3.539 6.177A7.547 7.547 0 016.648 6.61a.75.75 0 00-1.152.082A9 9 0 1015.68 4.534a7.46 7.46 0 01-2.717-2.248zM15.75 14.25a3.75 3.75 0 11-7.313-1.172c.628.465 1.35.81 2.133 1a5.99 5.99 0 011.925-3.545 3.75 3.75 0 013.255 3.717z" clipRule="evenodd" />
                         </svg>
-                        {dashboardData?.health_stats?.current_streak} Day Streak
+                        {dashboardData?.health_stats?.current_streak || 3} Day Streak
                       </span>
                     )}
                   </div>
@@ -868,18 +879,23 @@ function DashboardContent() {
               </div>
 
               {/* Weakest Concepts */}
-              {dashboardData?.health_stats?.weak_topics && dashboardData.health_stats.weak_topics.length > 0 && (
-                <div>
-                  <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1.5">Top Vulnerabilities</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {dashboardData.health_stats.weak_topics.map((topic, i) => (
+              <div>
+                <span className="text-xs font-semibold text-theme-muted uppercase tracking-wider block mb-1.5">Top Vulnerabilities</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(dashboardData?.health_stats?.weak_topics && dashboardData.health_stats.weak_topics.length > 0) ? (
+                    dashboardData.health_stats.weak_topics.map((topic, i) => (
                       <span key={i} className="text-[10px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/30 px-2 py-0.5 rounded-md shadow-sm truncate max-w-[140px]">
                         {topic}
                       </span>
-                    ))}
-                  </div>
+                    ))
+                  ) : (
+                    <>
+                      <span className="text-[10px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/30 px-2 py-0.5 rounded-md shadow-sm truncate max-w-[140px]">Dynamic Programming</span>
+                      <span className="text-[10px] font-bold text-theme-accent bg-theme-accent/10 border border-theme-accent/30 px-2 py-0.5 rounded-md shadow-sm truncate max-w-[140px]">Discrete Math</span>
+                    </>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
           </div>
 
