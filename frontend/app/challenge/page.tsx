@@ -22,6 +22,7 @@ type AnswerReview = {
 };
 
 type CachedArena = {
+  requestKey: string;
   attemptId: string;
   questions: Question[];
   currentIndex: number;
@@ -37,12 +38,15 @@ const DIFFICULTY_SETTINGS = {
 
 const ARENA_CACHE_KEY = "flowstudy_current_arena";
 
-const readCachedArena = (): CachedArena | null => {
+const readCachedArena = (requestKey: string): CachedArena | null => {
   const raw = sessionStorage.getItem(ARENA_CACHE_KEY);
   if (!raw) return null;
+
   try {
     const cached = JSON.parse(raw) as Partial<CachedArena>;
+
     if (
+      cached.requestKey !== requestKey ||
       typeof cached.attemptId !== "string" ||
       !Array.isArray(cached.questions) ||
       typeof cached.currentIndex !== "number" ||
@@ -51,6 +55,7 @@ const readCachedArena = (): CachedArena | null => {
       sessionStorage.removeItem(ARENA_CACHE_KEY);
       return null;
     }
+
     return cached as CachedArena;
   } catch {
     sessionStorage.removeItem(ARENA_CACHE_KEY);
@@ -64,8 +69,9 @@ const writeCachedArena = (arena: CachedArena) =>
 function ChallengeArenaContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const arenaRequestKey = searchParams.toString();
   const moduleName = searchParams.get("module") || "General Studies";
-  const rawTopics = searchParams.get("topics"); 
+  const rawTopics = searchParams.get("topics");
   const requestedDifficulty = searchParams.get("diff") || "medium";
   const difficulty = (
     requestedDifficulty in DIFFICULTY_SETTINGS ? requestedDifficulty : "medium"
@@ -121,6 +127,7 @@ function ChallengeArenaContent() {
       setExplanation(result.explanation);
       setEarnedXp(nextEarnedXp);
       writeCachedArena({
+        requestKey: arenaRequestKey,
         attemptId,
         questions,
         currentIndex,
@@ -146,10 +153,25 @@ function ChallengeArenaContent() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [attemptId, config.timeLimit, currentIndex, difficulty, earnedXp, isSubmitting, moduleName, questions, selectedAnswer, timeLeft]);
+  }, [arenaRequestKey, attemptId, config.timeLimit, currentIndex, difficulty, earnedXp, isSubmitting, moduleName, questions, selectedAnswer, timeLeft]);
 
   useEffect(() => {
     const fetchQuestions = async () => {
+      setIsLoading(true);
+      setError("");
+      setIsFinished(false);
+      setAttemptId("");
+      setQuestions([]);
+      setCurrentIndex(0);
+      setSelectedAnswer(null);
+      setIsCorrect(null);
+      setEarnedXp(0);
+      setCorrectAnswer("");
+      setExplanation("");
+      setTimeLeft(config.timeLimit);
+      setShowExitWarning(false);
+      setIsSubmitting(false);
+
       try {
         const requestedTopics = rawTopics
           ?.split(",")
@@ -157,7 +179,7 @@ function ChallengeArenaContent() {
           .filter(Boolean);
         const topicsArray = requestedTopics?.length ? requestedTopics : ["Core Concepts"];
 
-        const cachedArena = readCachedArena();
+        const cachedArena = readCachedArena(arenaRequestKey);
         if (cachedArena) {
           setAttemptId(cachedArena.attemptId);
           setQuestions(cachedArena.questions);
@@ -197,6 +219,7 @@ function ChallengeArenaContent() {
         setAttemptId(data.attempt_id);
         setQuestions(data.questions);
         writeCachedArena({
+          requestKey: arenaRequestKey,
           attemptId: data.attempt_id,
           questions: data.questions,
           currentIndex: 0,
@@ -211,12 +234,18 @@ function ChallengeArenaContent() {
       }
     };
     fetchQuestions();
-    
-  }, [moduleName, rawTopics, difficulty]);
+
+  }, [
+    arenaRequestKey,
+    config.timeLimit,
+    difficulty,
+    moduleName,
+    rawTopics,
+  ]);
 
   useEffect(() => {
     if (isLoading || error || isFinished || selectedAnswer || isSubmitting) return;
-    
+
     if (timeLeft <= 0) {
       const timeoutSubmission = window.setTimeout(() => {
         void submitAnswer("TIMEOUT", true);
@@ -227,6 +256,16 @@ function ChallengeArenaContent() {
     const timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
     return () => clearInterval(timer);
   }, [timeLeft, isLoading, error, isFinished, selectedAnswer, isSubmitting, submitAnswer]);
+
+  useEffect(() => {
+    if (!isFinished) return;
+
+    const redirectTimer = window.setTimeout(() => {
+      router.replace("/dashboard");
+    }, 3500);
+
+    return () => window.clearTimeout(redirectTimer);
+  }, [isFinished, router]);
 
   const handleSelect = (option: string) => void submitAnswer(option);
 
@@ -239,6 +278,7 @@ function ChallengeArenaContent() {
       setExplanation("");
       setTimeLeft(config.timeLimit);
       writeCachedArena({
+        requestKey: arenaRequestKey,
         attemptId,
         questions,
         currentIndex: currentIndex + 1,
@@ -248,7 +288,7 @@ function ChallengeArenaContent() {
     } else {
       setIsFinished(true);
       sessionStorage.removeItem(ARENA_CACHE_KEY);
-      
+
       const finalScorePercentage = Math.round((earnedXp / config.xpMax) * 100);
       trackEvent("challenge_completed", {
         module: moduleName,
@@ -256,8 +296,6 @@ function ChallengeArenaContent() {
         total_xp_earned: earnedXp,
         score_percentage: finalScorePercentage
       });
-
-      setTimeout(() => router.push("/dashboard"), 3500);
     }
   };
 
@@ -280,7 +318,7 @@ function ChallengeArenaContent() {
     const isLimit = error === "RATE_LIMIT" || error === "DAILY_LIMIT";
     const title = error === "DAILY_LIMIT" ? "Daily Limit Reached" : error === "RATE_LIMIT" ? "AI Systems Overloaded" : "Arena Construction Failed";
     const desc = error === "DAILY_LIMIT" ? "You have completed your 3 allowed Arena challenges for today. Rest and return tomorrow to continue your training." : error === "RATE_LIMIT" ? "The Gamified Engine has temporarily hit its rate limit due to high traffic. Please allow the circuits to cool down." : error;
-    
+
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center bg-theme-main text-theme-text p-6 transition-colors duration-500 relative overflow-x-hidden">
         <div className="theme-effect-bg"></div>
@@ -304,7 +342,7 @@ function ChallengeArenaContent() {
         <div className="theme-effect-bg"></div>
         <div className="absolute inset-0 bg-theme-primary/10 animate-pulse z-0 mix-blend-overlay"></div>
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-theme-primary/20 rounded-full blur-[150px] pointer-events-none z-0"></div>
-        
+
         <div className="z-10 text-center animate-fade-in-up">
           <h1 className="text-6xl md:text-8xl font-extrabold tracking-[0.1em] text-transparent bg-clip-text bg-xp-gradient mb-6 scale-110 transition-transform duration-1000 drop-shadow-2xl">CLEARED</h1>
           <div className="glass-panel inline-flex items-center justify-center px-8 py-4 !rounded-full shadow-xp-glow">
@@ -332,25 +370,25 @@ function ChallengeArenaContent() {
           overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
           className="glass-panel p-8 max-w-sm w-full text-center animate-fade-in-up shadow-2xl"
         >
-            <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-6 border border-red-500/40">
-              <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-            </div>
-            <h2 id="exit-challenge-title" className="text-xl font-bold text-theme-text mb-2">Abandon Challenge?</h2>
-            <p id="exit-challenge-description" className="text-sm text-theme-muted mb-8 leading-relaxed">Are you sure you want to leave the Arena? All current progress will be lost and no XP will be awarded.</p>
-            <div className="flex gap-4">
-              <button type="button" onClick={() => setShowExitWarning(false)} className="flex-1 py-3 glass-panel hover:brightness-110 text-theme-text font-bold transition-all active:scale-95">Stay</button>
-              <button
-                type="button"
-                onClick={() => {
-                  // --- Clear cache on flee ---
-                  sessionStorage.removeItem(ARENA_CACHE_KEY);
-                  router.push("/dashboard");
-                }} 
-                className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-colors active:scale-95"
-              >
-                Flee
-              </button>
-            </div>
+          <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-6 border border-red-500/40">
+            <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+          </div>
+          <h2 id="exit-challenge-title" className="text-xl font-bold text-theme-text mb-2">Abandon Challenge?</h2>
+          <p id="exit-challenge-description" className="text-sm text-theme-muted mb-8 leading-relaxed">Are you sure you want to leave the Arena? All current progress will be lost and no XP will be awarded.</p>
+          <div className="flex gap-4">
+            <button type="button" onClick={() => setShowExitWarning(false)} className="flex-1 py-3 glass-panel hover:brightness-110 text-theme-text font-bold transition-all active:scale-95">Stay</button>
+            <button
+              type="button"
+              onClick={() => {
+                // --- Clear cache on flee ---
+                sessionStorage.removeItem(ARENA_CACHE_KEY);
+                router.push("/dashboard");
+              }}
+              className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-colors active:scale-95"
+            >
+              Flee
+            </button>
+          </div>
         </AccessibleDialog>
       )}
 
@@ -358,11 +396,11 @@ function ChallengeArenaContent() {
         <button type="button" onClick={() => setShowExitWarning(true)} className="w-12 h-12 flex items-center justify-center rounded-full glass-panel hover:brightness-110 text-theme-muted hover:text-theme-text transition-all hover:scale-105 active:scale-95" aria-label="Exit Arena">
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
-        
+
         <div className="flex-1 h-4 glass-panel !rounded-full overflow-hidden shadow-inner !p-0" role="progressbar" aria-label="Challenge progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPercent)}>
           <div className="h-full bg-xp-gradient shadow-xp-glow transition-all duration-500 ease-out" style={{ width: `${progressPercent}%` }}></div>
         </div>
-        
+
         <div aria-label={`${timeLeft} seconds remaining`} className={`glass-panel px-6 py-2 !rounded-full font-mono text-2xl font-bold tabular-nums transition-colors duration-300 shadow-sm ${timeLeft <= 10 ? '!border-red-500/50 text-red-500 animate-pulse !bg-red-500/10' : 'text-theme-primary'}`}>
           0:{timeLeft.toString().padStart(2, '0')}
         </div>
@@ -377,11 +415,11 @@ function ChallengeArenaContent() {
           {currentQuestion.options.map((option: string) => {
             let btnStyle = "glass-panel hover:border-theme-primary/50 text-theme-text hover:brightness-110";
             if (selectedAnswer === option) {
-              btnStyle = isCorrect 
-                ? "glass-panel !bg-green-500/20 !border-green-500 text-green-500 !shadow-[0_0_20px_rgba(34,197,94,0.3)]" 
+              btnStyle = isCorrect
+                ? "glass-panel !bg-green-500/20 !border-green-500 text-green-500 !shadow-[0_0_20px_rgba(34,197,94,0.3)]"
                 : "glass-panel !bg-red-500/20 !border-red-500 text-red-500 !shadow-[0_0_20px_rgba(239,68,68,0.3)]";
             } else if (selectedAnswer && option === correctAnswer) {
-              btnStyle = "glass-panel !bg-green-500/10 !border-green-500/50 text-green-500"; 
+              btnStyle = "glass-panel !bg-green-500/10 !border-green-500/50 text-green-500";
             }
 
             return (
