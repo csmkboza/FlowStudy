@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import { trackEvent } from "../../lib/telemetry";
+import { useAuth } from "../../lib/AuthContext";
+import { apiFetch } from "../../lib/api";
 
 declare global {
   interface Window {
@@ -17,6 +19,7 @@ declare global {
 
 export default function FeedbackPage() {
   const router = useRouter();
+  const { status } = useAuth();
   
   // Form State
   const [name, setName] = useState("");
@@ -31,8 +34,6 @@ export default function FeedbackPage() {
   
   // Hidden Context State
   const [course, setCourse] = useState("Unknown");
-  const [level, setLevel] = useState(0);
-  const [university_name, setUniversityName] = useState("Unknown");
   
   // UI States
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,21 +42,19 @@ export default function FeedbackPage() {
 
   useEffect(() => {
     const fetchUserContext = async () => {
+      if (status !== "authenticated") return;
       try {
-        const tokenVal = localStorage.getItem("flowstudy_token");
-        if (!tokenVal) return;
-
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, {
-          headers: { "Authorization": `Bearer ${tokenVal}` }
-        });
+        const res = await apiFetch(
+          "/api/v1/users/me",
+          {},
+          { redirectOnUnauthorized: false },
+        );
 
         if (res.ok) {
           const data = await res.json();
           setName(data.name || "");
           setEmail(data.email || "");
           setCourse(data.course || "Unknown");
-          setLevel(data.level || 0);
-          setUniversityName(data.university_name || "Unknown");
         }
       } catch (err) {
         console.error("Failed to load user context for feedback", err);
@@ -63,7 +62,7 @@ export default function FeedbackPage() {
     };
 
     fetchUserContext();
-  }, []);
+  }, [status]);
 
   useEffect(() => {
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -130,21 +129,16 @@ export default function FeedbackPage() {
     }
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/feedback/`, {
+      const res = await apiFetch("/api/v1/feedback/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
-          email,
           type,
           message,
-          course,
-          level,
-          university_name,
           website_hp: websiteHp, 
           token                  
-        })
-      });
+        }),
+      }, { redirectOnUnauthorized: false });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
@@ -184,7 +178,7 @@ export default function FeedbackPage() {
   };
 
   return (
-    <div className="min-h-screen bg-theme-main text-theme-text flex flex-col relative overflow-hidden transition-colors duration-500">
+    <div className="min-h-dvh bg-theme-main text-theme-text flex flex-col relative overflow-x-hidden transition-colors duration-500">
       <div className="theme-effect-bg"></div>
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-theme-primary/5 rounded-full blur-[150px] pointer-events-none -z-10"></div>
 
@@ -217,7 +211,7 @@ export default function FeedbackPage() {
           </div>
 
           {isSuccess && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-theme-main/90 backdrop-blur-sm animate-fade-in-up">
+            <div role="status" aria-live="polite" className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-theme-main/90 backdrop-blur-sm animate-fade-in-up">
               <div className="w-16 h-16 bg-green-500/20 text-green-500 rounded-full flex items-center justify-center mb-4 border border-green-500/50">
                 <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
               </div>
@@ -227,7 +221,7 @@ export default function FeedbackPage() {
           )}
 
           {error && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/50 text-red-500 rounded-xl text-center font-medium">
+            <div role="alert" className="mb-6 p-4 bg-red-500/10 border border-red-500/50 text-red-500 rounded-xl text-center font-medium">
               {error}
             </div>
           )}
@@ -239,7 +233,9 @@ export default function FeedbackPage() {
               </label>
               <input
                 id="name"
+                name="name"
                 type="text"
+                autoComplete="name"
                 required
                 value={name}
                 readOnly
@@ -255,7 +251,9 @@ export default function FeedbackPage() {
               </label>
               <input
                 id="email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 readOnly
@@ -272,6 +270,7 @@ export default function FeedbackPage() {
             </label>
             <select
               id="type"
+              name="type"
               value={type}
               onChange={(e) => setType(e.target.value)}
               disabled={isSubmitting}
@@ -290,6 +289,7 @@ export default function FeedbackPage() {
             </label>
             <textarea
               id="message"
+              name="message"
               required
               minLength={5}
               maxLength={2000}

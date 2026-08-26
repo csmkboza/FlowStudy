@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { showToast } from "../../components/GlobalToast"; 
 import { trackEvent } from "../../lib/telemetry";
+import { apiFetch, notifyAuthChanged } from "../../lib/api";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -27,22 +28,23 @@ export default function LoginPage() {
       formData.append("username", email);
       formData.append("password", password);
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
+      const response = await apiFetch(
+        "/api/v1/auth/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: formData.toString(),
         },
-        body: formData.toString(),
-      });
+        { retryAuth: false, redirectOnUnauthorized: false },
+      );
 
       if (!response.ok) {
         throw new Error("Invalid email or password");
       }
 
-      const data = await response.json();
-
-      localStorage.setItem("flowstudy_token", data.access_token);
-      localStorage.setItem("token", data.access_token);
+      notifyAuthChanged("authenticated");
 
       trackEvent("user_login", { 
         success: true,
@@ -51,8 +53,20 @@ export default function LoginPage() {
 
       showToast("Authentication successful.", "success");
       
-      router.prefetch("/dashboard");
-      router.push("/dashboard");
+      const requestedPath = new URLSearchParams(window.location.search).get("next");
+      let destination = "/dashboard";
+      if (
+        requestedPath?.startsWith("/") &&
+        !requestedPath.startsWith("//") &&
+        !requestedPath.includes("\\")
+      ) {
+        const requestedUrl = new URL(requestedPath, window.location.origin);
+        if (requestedUrl.origin === window.location.origin) {
+          destination = `${requestedUrl.pathname}${requestedUrl.search}${requestedUrl.hash}`;
+        }
+      }
+      router.prefetch(destination);
+      router.replace(destination);
 
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "An unexpected error occurred during authentication.";
@@ -69,7 +83,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen overflow-y-auto custom-scrollbar bg-theme-main flex flex-col items-center justify-center p-6 relative overflow-hidden transition-colors duration-500">
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main flex flex-col items-center justify-center p-6 pt-24 sm:pt-6 relative transition-colors duration-500">
       
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
@@ -109,7 +123,7 @@ export default function LoginPage() {
         <form onSubmit={handleLogin} className="flex flex-col gap-6">
           {/* Error Alert */}
           {error && (
-            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
+            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up" role="alert">
               <svg className="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
               {error}
             </div>
@@ -117,13 +131,16 @@ export default function LoginPage() {
 
           {/* Email Input */}
           <div>
-            <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Email Address</label>
+            <label htmlFor="email" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Email Address</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                 <svg className="h-5 w-5 text-theme-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" /></svg>
               </div>
               <input
+                id="email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -136,7 +153,7 @@ export default function LoginPage() {
           {/* Password Input */}
           <div>
             <div className="flex justify-between items-center mb-2">
-              <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider">Password</label>
+              <label htmlFor="password" className="block text-xs font-bold text-theme-muted uppercase tracking-wider">Password</label>
               <Link
                 href="/forgot-password"
                 className="text-xs font-semibold text-theme-primary hover:text-theme-text transition-colors"
@@ -149,7 +166,10 @@ export default function LoginPage() {
                 <svg className="h-5 w-5 text-theme-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
               </div>
               <input
+                id="password"
+                name="password"
                 type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -160,7 +180,8 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute inset-y-0 right-0 pr-4 flex items-center text-theme-muted hover:text-theme-text transition-colors"
-                tabIndex={-1}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
               >
                 {showPassword ? (
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" /></svg>

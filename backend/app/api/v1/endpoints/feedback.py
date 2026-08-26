@@ -1,58 +1,95 @@
 import os
+from typing import Literal
+
 import httpx
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from pydantic import BaseModel, EmailStr, Field
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from app.services.email import EmailService
+
+from app.api.deps import get_current_user
+from app.models.user import User
+from app.services.email import EmailService, FeedbackEmailData
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
 
-CLOUDFLARE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "")
+TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "")
+
+FeedbackType = Literal[
+    "General Feedback",
+    "Bug Report",
+    "Feature Request",
+    "Module Correction",
+]
+
 
 class FeedbackRequest(BaseModel):
-    name: str = Field(..., min_length=1, max_length=100)
-    email: EmailStr
-    type: str
-    message: str = Field(..., min_length=5, max_length=2000)
-    course: str = "Unknown"
-    level: int = 0
-    university_name: str = "Unknown"
-    website_hp: str | None = None  
-    token: str                     
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-@router.post("/")
-@limiter.limit("5/minute")  
-async def submit_feedback(feedback: FeedbackRequest, request: Request, background_tasks: BackgroundTasks):
-    if feedback.website_hp:
-        return {"status": "success", "message": "Feedback queued for delivery."}
+    type: FeedbackType
+    message: str = Field(min_length=5, max_length=2_000)
+    website_hp: str | None = Field(default=None, max_length=200)
+    token: str = Field(min_length=1, max_length=4_096)
+
+
+async def verify_turnstile(token: str) -> None:
+    if not TURNSTILE_SECRET_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="Security verification is not configured.",
+        )
 
     try:
-        client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else None)
-        if client_ip and "," in client_ip:
-            client_ip = client_ip.split(",")[0].strip()
-
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(trust_env=False) as client:
             response = await client.post(
                 "https://challenges.cloudflare.com/turnstile/v0/siteverify",
                 data={
-                    "secret": CLOUDFLARE_SECRET_KEY,
-                    "response": feedback.token,
-                    "remoteip": client_ip
+                    "secret": TURNSTILE_SECRET_KEY,
+                    "response": token,
                 },
-                timeout=5.0
+                timeout=5.0,
             )
+            response.raise_for_status()
             result = response.json()
-            
-        if not result.get("success"):
-            raise HTTPException(status_code=400, detail="Security validation failed. Please refresh and complete the captcha.")
-            
-    except httpx.RequestError:
-        raise HTTPException(status_code=503, detail="Security verification service is temporarily unavailable.")
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Security verification service is temporarily unavailable.",
+        ) from error
 
-    try:
-        background_tasks.add_task(EmailService.send_feedback_email, feedback)
+    if not isinstance(result, dict) or not result.get("success"):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Security validation failed. Please refresh and complete the captcha."
+            ),
+        )
+
+
+@router.post("/")
+@limiter.limit("3/minute;20/day")
+async def submit_feedback(
+    feedback: FeedbackRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+):
+    if feedback.website_hp:
         return {"status": "success", "message": "Feedback queued for delivery."}
-    except Exception:
-        raise HTTPException(status_code=500, detail="Failed to process feedback submission.")
+
+    await verify_turnstile(feedback.token)
+
+    background_tasks.add_task(
+        EmailService.send_feedback_email,
+        FeedbackEmailData(
+            name=(current_user.name or "Unknown")[:100],
+            email=current_user.email,
+            feedback_type=feedback.type,
+            message=feedback.message,
+            course=(current_user.course or "Unknown")[:150],
+            level=max(0, min(current_user.level, 100)),
+            university_name=(current_user.university_name or "Unknown")[:150],
+        ),
+    )
+    return {"status": "success", "message": "Feedback queued for delivery."}

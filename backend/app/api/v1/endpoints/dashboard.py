@@ -1,11 +1,12 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from sqlalchemy import String, cast
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -14,51 +15,111 @@ from app.db.database import get_db
 from app.models.assignment import Assignment
 from app.models.database import ChatMessage
 from app.models.user import User
-from app.schemas.assignment import StatusEnum
+from app.schemas.assignment import AssignmentResponse, StatusEnum
 from app.schemas.dashboard import DashboardResponse, DashboardSummary
 from app.services.ai_context import build_triage_prompt
 from app.services.ai_service import AIService
-from app.services.canvas_sync import fetch_canvas_assignments
+from app.services.canvas_sync import assignment_board_items, fetch_canvas_assignments
 from app.services.ics_parser import ICSParserService
 from app.services.microsoft_sync import fetch_calendar_events
+from app.services.safe_ics_fetch import UnsafeICSURLError
 from app.services.telemetry_service import calculate_user_health_stats
+
 
 class ChatRequest(BaseModel):
     message: str
     context: str
 
+
+class AssignmentStatusUpdate(BaseModel):
+    status: StatusEnum
+
+
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
+
+
+def _request_today() -> date:
+    return datetime.now(UTC).date()
+
+
+def _assignment_responses(
+    assignments: list[Assignment],
+) -> list[AssignmentResponse]:
+    return [AssignmentResponse.model_validate(assignment) for assignment in assignments]
+
+
+def _validated_task_mutations(
+    mutations: object,
+    db: Session,
+    user_id: int,
+) -> list[dict[str, str]]:
+    if not isinstance(mutations, list):
+        return []
+
+    proposals = []
+    for mutation in mutations:
+        if not isinstance(mutation, dict) or mutation.get("type") != "UPDATE_TASK":
+            continue
+
+        try:
+            task_id = int(mutation["task_id"])
+            status = StatusEnum(mutation["new_status"])
+        except (KeyError, TypeError, ValueError):
+            continue
+
+        assignment = (
+            db.query(Assignment)
+            .filter(
+                Assignment.id == task_id,
+                Assignment.user_id == user_id,
+            )
+            .first()
+        )
+        if assignment is None:
+            continue
+
+        proposals.append(
+            {
+                "type": "UPDATE_TASK",
+                "task_id": str(task_id),
+                "task_title": assignment.title or "Untitled assignment",
+                "new_status": status.value,
+            }
+        )
+
+    return proposals
+
 
 @router.get("/dashboard", response_model=DashboardSummary)
 def get_dashboard_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    today: date = date.today(),
-    next_week: date = date.today() + timedelta(days=7)
 ):
+    today = _request_today()
+    next_week = today + timedelta(days=7)
     total_pending = db.query(Assignment).filter(
         Assignment.user_id == current_user.id,
-        Assignment.status != StatusEnum.COMPLETED.value
+        Assignment.status != StatusEnum.COMPLETED,
     ).count()
 
     urgent_assignments = db.query(Assignment).filter(
         Assignment.user_id == current_user.id,
-        Assignment.status != StatusEnum.COMPLETED.value,
+        Assignment.status != StatusEnum.COMPLETED,
         Assignment.deadline >= today,
         Assignment.deadline <= next_week
     ).order_by(Assignment.deadline.asc()).all()
 
     overdue_assignments = db.query(Assignment).filter(
         Assignment.user_id == current_user.id,
-        Assignment.status != StatusEnum.COMPLETED.value,
+        Assignment.status != StatusEnum.COMPLETED,
         Assignment.deadline < today
     ).order_by(Assignment.deadline.asc()).all()
 
     return DashboardSummary(
         total_pending=total_pending,
-        urgent_assignments=urgent_assignments,
-        overdue_assignments=overdue_assignments
+        urgent_assignments=_assignment_responses(urgent_assignments),
+        overdue_assignments=_assignment_responses(overdue_assignments),
     )
 
 @router.get("/", response_model=DashboardResponse)
@@ -67,6 +128,7 @@ async def get_dashboard_response(
     current_user: User = Depends(get_current_user),
     x_client_has_triage: str = Header("false")
 ):
+    today = _request_today()
     await fetch_canvas_assignments(current_user, db)
 
     try:
@@ -76,18 +138,18 @@ async def get_dashboard_response(
 
     active_assignments = db.query(Assignment).filter(
         Assignment.user_id == current_user.id, 
-        Assignment.status != StatusEnum.COMPLETED.value
+        Assignment.status != StatusEnum.COMPLETED,
     ).count()
     
     completed_assignments = db.query(Assignment).filter(
         Assignment.user_id == current_user.id, 
-        Assignment.status == StatusEnum.COMPLETED.value
+        Assignment.status == StatusEnum.COMPLETED,
     ).count()
     
     upcoming_deadlines = db.query(Assignment).filter(
         Assignment.user_id == current_user.id,
-        Assignment.status != StatusEnum.COMPLETED.value,
-        Assignment.deadline >= date.today()
+        Assignment.status != StatusEnum.COMPLETED,
+        Assignment.deadline >= today,
     ).all()
 
     uni_data = next((u for u in UK_UNIVERSITIES if u["name"] == current_user.university_name), None)
@@ -103,7 +165,7 @@ async def get_dashboard_response(
     response_data = DashboardResponse(
         active_assignments=active_assignments,
         completed_assignments=completed_assignments,
-        upcoming_deadlines=upcoming_deadlines,
+        upcoming_deadlines=_assignment_responses(upcoming_deadlines),
         calendar_events=calendar_events,
         ui_settings=ui_settings,
         university_name=current_user.university_name,
@@ -125,10 +187,10 @@ async def get_dashboard_response(
     is_workload_empty = (active_assignments == 0 and len(calendar_events) == 0)
 
     if x_client_has_triage.lower() == "false":
-        if not last_ai_message:
+        if not last_ai_message or last_ai_message.created_at is None:
             needs_new_briefing = True
         else:
-            days_since_last = (date.today() - last_ai_message.created_at.date()).days
+            days_since_last = (today - last_ai_message.created_at.date()).days
             
             if days_since_last >= 3:
                 if is_workload_empty:
@@ -155,17 +217,12 @@ async def get_dashboard_response(
     return response_data
 
 @router.get("/assignments/live")
-async def get_live_assignments(current_user: User = Depends(get_current_user)):
-    if not current_user.canvas_ics_url:
-        return []
-        
-    try:
-        raw_ics = await ICSParserService.fetch_ics_data(current_user.canvas_ics_url)
-        parsed_data = ICSParserService.parse_canvas_assignments(raw_ics)
-        return parsed_data
-    except Exception as e:
-        print(f"Error fetching Assignments ICS: {e}")
-        raise HTTPException(status_code=500, detail="Failed to sync with Assignments Feed")
+async def get_live_assignments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    assignments = await fetch_canvas_assignments(current_user, db)
+    return assignment_board_items(assignments)
 
 @router.get("/timetable/live")
 async def get_live_timetable(current_user: User = Depends(get_current_user)):
@@ -176,9 +233,11 @@ async def get_live_timetable(current_user: User = Depends(get_current_user)):
         raw_ics = await ICSParserService.fetch_ics_data(current_user.timetable_ics_url)
         parsed_data = ICSParserService.parse_timetable_events(raw_ics)
         return parsed_data
-    except Exception as e:
-        print(f"Error fetching Timetable ICS: {e}")
-        raise HTTPException(status_code=500, detail="Failed to sync with University Timetable")
+    except (httpx.HTTPError, UnsafeICSURLError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to sync with University Timetable",
+        ) from error
 
 @router.post("/chat/")
 @limiter.limit("10/minute")
@@ -201,7 +260,7 @@ async def send_chat_message(
     transcript = "RECENT CONVERSATION HISTORY:\n"
     for msg in recent_history:
         if msg.id != user_msg.id:
-            transcript += f"{msg.role.upper()}: {msg.content}\n\n"
+            transcript += f"{(msg.role or 'unknown').upper()}: {msg.content or ''}\n\n"
             
     full_prompt = f"{transcript}\n\nCURRENT USER MESSAGE: {chat_request.message}"
     if len(recent_history) <= 1:
@@ -209,20 +268,11 @@ async def send_chat_message(
     
     payload = await AIService.generate_chat_response(current_user, db, full_prompt)
 
-    if payload.get("mutations"):
-        for mutation in payload["mutations"]:
-            if mutation["type"] == "UPDATE_TASK":
-                task_id = mutation["task_id"]
-                new_status = mutation["new_status"]
-                
-                assignment = db.query(Assignment).filter(
-                    cast(Assignment.id, String) == str(task_id),
-                    Assignment.user_id == current_user.id
-                ).first()
-                
-                if assignment:
-                    assignment.status = new_status
-                    db.commit()
+    payload["mutations"] = _validated_task_mutations(
+        payload.get("mutations"),
+        db,
+        current_user.id,
+    )
 
     ai_msg = ChatMessage(user_id=current_user.id, role="ai", content=payload["reply"])
     db.add(ai_msg)
@@ -255,10 +305,37 @@ def complete_assignment(
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
 
-    assignment.status = StatusEnum.COMPLETED.value
+    assignment.status = StatusEnum.COMPLETED
     db.commit()
     
     return {"message": "Success"}
+
+
+@router.patch("/assignments/{assignment_id}/status")
+def update_assignment_status(
+    assignment_id: int,
+    update: AssignmentStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    assignment = (
+        db.query(Assignment)
+        .filter(
+            Assignment.id == assignment_id,
+            Assignment.user_id == current_user.id,
+        )
+        .first()
+    )
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+
+    assignment.status = update.status
+    db.commit()
+    db.refresh(assignment)
+    return {
+        "id": assignment.id,
+        "status": assignment.status.value,
+    }
 
 @router.delete("/chat/history")
 def clear_chat_history(
@@ -271,9 +348,9 @@ def clear_chat_history(
         
         return {"detail": "Chat history cleared successfully."}
         
-    except Exception as e:
+    except SQLAlchemyError as error:
         db.rollback()
         raise HTTPException(
-            status_code=500, 
-            detail="An error occurred while clearing chat history."
-        )
+            status_code=500,
+            detail="An error occurred while clearing chat history.",
+        ) from error

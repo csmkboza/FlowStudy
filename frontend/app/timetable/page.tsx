@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect, useRef, Suspense } from "react";
-import { useRouter } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
+import AccessibleDialog from "../../components/AccessibleDialog";
+import PageStatus from "../../components/PageStatus";
 import { showToast } from "../../components/GlobalToast";
 import { trackEvent } from "../../lib/telemetry";
+import { apiFetch } from "../../lib/api";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
@@ -38,16 +40,30 @@ type DashboardData = {
 };
 
 function MasterTimetableContent() {
-  const router = useRouter();
-
-  const [events, setEvents] = useState<TimetableEvent[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [events, setEvents] = useState<TimetableEvent[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return JSON.parse(localStorage.getItem("flowstudy_timetable") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [isLoading, setIsLoading] = useState(() =>
+    typeof window === "undefined" || !localStorage.getItem("flowstudy_timetable")
+  );
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<TimetableEvent | null>(null);
   const [currentTimeOffset, setCurrentTimeOffset] = useState<number | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
 
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      return JSON.parse(localStorage.getItem("flowstudy_dashboard") || "null");
+    } catch {
+      return null;
+    }
+  });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [canvasUrl, setCanvasUrl] = useState("");
   const [timetableUrl, setTimetableUrl] = useState("");
@@ -57,31 +73,12 @@ function MasterTimetableContent() {
   const hasFetched = useRef(false);
 
   useEffect(() => {
-    try {
-      const cachedEvents = localStorage.getItem("flowstudy_timetable");
-      if (cachedEvents) {
-        setEvents(JSON.parse(cachedEvents));
-        setIsLoading(false);
-      }
-      const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
-      if (cachedDashboard) {
-        setDashboardData(JSON.parse(cachedDashboard));
-      }
-    } catch (e) {
-      console.error("Failed to load local cache", e);
-    }
-
     if (hasFetched.current) return;
     hasFetched.current = true;
 
     const fetchDashboardData = async () => {
-      const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      if (!token) return;
-
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/`, {
-          headers: { "Authorization": `Bearer ${token}` }
-        });
+        const response = await apiFetch("/api/v1/dashboard/");
 
         if (!response.ok) return;
 
@@ -95,15 +92,7 @@ function MasterTimetableContent() {
 
     const fetchLiveTimetable = async () => {
       try {
-        const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-        if (!token) {
-          router.push("/login");
-          return;
-        }
-
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/timetable/live`, {
-          headers: { "Authorization": `Bearer ${token}` }
-        });
+        const response = await apiFetch("/api/v1/dashboard/timetable/live");
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => null);
@@ -123,7 +112,7 @@ function MasterTimetableContent() {
 
     fetchDashboardData();
     fetchLiveTimetable();
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     const updateTimeLine = () => {
@@ -234,14 +223,10 @@ function MasterTimetableContent() {
     setSaveSuccess(false);
 
     try {
-      const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      if (!token) return;
-
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings/ics-links`, {
+      const response = await apiFetch("/api/v1/users/settings/ics-links", {
         method: "PATCH",
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           canvas_ics_url: canvasUrl.trim() !== "" ? canvasUrl.trim() : null,
@@ -266,9 +251,7 @@ function MasterTimetableContent() {
         timetable_linked: timetableUrl.trim() !== "" ? true : prev.timetable_linked
       }) : null);
 
-      const timetableRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/timetable/live`, {
-        headers: { "Authorization": `Bearer ${token}` }
-      });
+      const timetableRes = await apiFetch("/api/v1/dashboard/timetable/live");
       if (timetableRes.ok) {
         const liveData = await timetableRes.json();
         localStorage.setItem("flowstudy_timetable", JSON.stringify(liveData));
@@ -289,7 +272,7 @@ function MasterTimetableContent() {
   const isSynced = Boolean(dashboardData?.canvas_linked && dashboardData?.timetable_linked);
 
   return (
-    <div className="h-screen overflow-x-hidden overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
       <div className="theme-effect-bg"></div>
       <div className="absolute top-1/4 right-1/4 w-[600px] h-[600px] bg-theme-primary/5 rounded-full blur-[120px] pointer-events-none -z-10"></div>
 
@@ -305,6 +288,7 @@ function MasterTimetableContent() {
             <p className="text-xs text-theme-muted font-medium">{monthDisplay}</p>
           </div>
           <button
+            type="button"
             onClick={handleOpenSettings}
             className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ml-4 ${isSynced ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}
           >
@@ -317,21 +301,22 @@ function MasterTimetableContent() {
         </div>
 
         <div className="flex items-center gap-2 bg-black/10 p-1.5 rounded-xl border border-theme-border shadow-inner">
-          <button onClick={() => shiftWeek(-1)} className="p-2 text-theme-muted hover:text-theme-text hover:bg-white/5 rounded-lg transition-colors active:scale-95">
+          <button type="button" onClick={() => shiftWeek(-1)} aria-label="Previous week" className="p-2 text-theme-muted hover:text-theme-text hover:bg-white/5 rounded-lg transition-colors active:scale-95">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
           </button>
           <input
             type="date"
+            aria-label="Choose timetable week"
             value={new Date(currentDate.getTime() - (currentDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0]}
             onChange={(e) => {
               if (e.target.value) setCurrentDate(new Date(e.target.value));
             }}
             className="bg-transparent border border-theme-border rounded-lg text-xs font-bold text-theme-text px-2 py-1.5 focus:outline-none focus:border-theme-primary cursor-pointer hover:bg-white/5 transition-colors"
           />
-          <button onClick={resetToToday} className="px-4 py-1.5 text-xs font-bold text-theme-muted hover:text-theme-text hover:bg-white/5 rounded-lg transition-colors active:scale-95">
+          <button type="button" onClick={resetToToday} className="px-4 py-1.5 text-xs font-bold text-theme-muted hover:text-theme-text hover:bg-white/5 rounded-lg transition-colors active:scale-95">
             Today
           </button>
-          <button onClick={() => shiftWeek(1)} className="p-2 text-theme-muted hover:text-theme-text hover:bg-white/5 rounded-lg transition-colors active:scale-95">
+          <button type="button" onClick={() => shiftWeek(1)} aria-label="Next week" className="p-2 text-theme-muted hover:text-theme-text hover:bg-white/5 rounded-lg transition-colors active:scale-95">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
           </button>
         </div>
@@ -339,14 +324,24 @@ function MasterTimetableContent() {
 
       <div className="p-4 relative animate-fade-in-up max-w-7xl mx-auto w-full pb-20">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center h-64 space-y-4">
-            <div className="w-12 h-12 border-4 border-theme-primary/30 border-t-theme-primary rounded-full animate-spin shadow-xp-glow"></div>
-            <p className="text-theme-muted font-medium tracking-wide animate-pulse">Syncing Schedule...</p>
-          </div>
+          <PageStatus
+            variant="loading"
+            title="Syncing timetable"
+            message="Checking your connected calendar for the latest classes…"
+            headingLevel="h2"
+          />
         ) : error ? (
-          <div className="mt-10 p-6 glass-panel !bg-red-500/10 !border-red-500/30 text-center">
-            <p className="text-red-500 mb-4 font-bold">{error}</p>
-          </div>
+          <PageStatus
+            variant="error"
+            title="Timetable could not sync"
+            message={error}
+            headingLevel="h2"
+            action={
+              <button type="button" onClick={handleOpenSettings} className="px-5 py-3 bg-theme-primary text-[var(--btn-text)] font-bold rounded-xl shadow-xp-glow hover:opacity-90 transition-all">
+                Review feed settings
+              </button>
+            }
+          />
         ) : (
           <>
             <div className="flex lg:hidden flex-col gap-6">
@@ -377,10 +372,11 @@ function MasterTimetableContent() {
                     ) : (
                       <div className="flex flex-col gap-3">
                         {dayEvents.map(event => (
-                          <div 
+                          <button
+                            type="button"
                             key={event.id} 
                             onClick={() => handleEventClick(event)} 
-                            className={`p-4 rounded-2xl border shadow-sm cursor-pointer hover:scale-[1.02] transition-transform flex flex-col ${getEventColors(event.type)}`}
+                            className={`w-full p-4 rounded-2xl border shadow-sm cursor-pointer hover:scale-[1.02] transition-transform flex flex-col text-left ${getEventColors(event.type)}`}
                           >
                             <div className="flex justify-between items-start mb-2.5">
                               <span className="text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-black/20 rounded-lg shadow-inner">
@@ -395,7 +391,7 @@ function MasterTimetableContent() {
                               <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                               <span className="truncate">{event.location}</span>
                             </div>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     )}
@@ -445,10 +441,11 @@ function MasterTimetableContent() {
                   {weekDates.map(dayObj => (
                     <div key={dayObj.dateStr} className={`flex-1 border-r border-theme-border last:border-r-0 relative z-20 ${dayObj.isToday ? 'bg-theme-primary/5' : ''}`}>
                       {events.filter(e => e.date === dayObj.dateStr).map(event => (
-                        <div
+                        <button
+                          type="button"
                           key={event.id}
                           onClick={() => handleEventClick(event)}
-                          className={`absolute left-1 right-1 rounded-xl border p-2.5 shadow-lg cursor-pointer transition-all overflow-hidden backdrop-blur-md flex flex-col hover:scale-[1.02] hover:z-30 ${getEventColors(event.type)}`}
+                          className={`absolute left-1 right-1 rounded-xl border p-2.5 shadow-lg cursor-pointer transition-all overflow-hidden backdrop-blur-md flex flex-col text-left hover:scale-[1.02] hover:z-30 ${getEventColors(event.type)}`}
                           style={getEventStyles(event.startTime, event.endTime)}
                         >
                           <div className="flex justify-between items-start mb-1">
@@ -457,7 +454,7 @@ function MasterTimetableContent() {
                             </span>
                           </div>
                           <h3 className="text-xs font-bold leading-tight mb-1 drop-shadow-sm">{event.title}</h3>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   ))}
@@ -469,27 +466,26 @@ function MasterTimetableContent() {
       </div>
 
       {selectedEvent && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity animate-fade-in-up"
-          onClick={() => setSelectedEvent(null)}
+        <AccessibleDialog
+          labelledBy="event-dialog-title"
+          describedBy="event-dialog-details"
+          onClose={() => setSelectedEvent(null)}
+          overlayClassName="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity"
+          className="glass-panel p-6 max-w-sm w-full relative animate-fade-in-up"
         >
-          <div
-            className="glass-panel p-6 max-w-sm w-full relative"
-            onClick={e => e.stopPropagation()}
-          >
             <div className="flex justify-between items-start mb-4">
               <div>
                 <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-md mb-2 inline-block ${getEventColors(selectedEvent.type).split(' ')[0]} ${getEventColors(selectedEvent.type).split(' ')[2]}`}>
                   {selectedEvent.type}
                 </span>
-                <h3 className="text-xl font-bold text-theme-text leading-tight">{selectedEvent.title}</h3>
+                <h2 id="event-dialog-title" className="text-xl font-bold text-theme-text leading-tight">{selectedEvent.title}</h2>
               </div>
-              <button onClick={() => setSelectedEvent(null)} className="text-theme-muted hover:text-theme-text bg-white/5 hover:bg-white/10 p-1.5 rounded-lg active:scale-95 transition-transform">
+              <button type="button" onClick={() => setSelectedEvent(null)} aria-label="Close event details" className="text-theme-muted hover:text-theme-text bg-white/5 hover:bg-white/10 p-1.5 rounded-lg active:scale-95 transition-transform">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
 
-            <div className="space-y-3 mt-6 bg-black/10 p-4 rounded-2xl border border-theme-border shadow-inner">
+            <div id="event-dialog-details" className="space-y-3 mt-6 bg-black/10 p-4 rounded-2xl border border-theme-border shadow-inner">
               <div className="flex items-center gap-3 text-sm text-theme-text">
                 <div className="w-8 h-8 rounded-full bg-theme-primary/20 flex items-center justify-center text-theme-primary border border-theme-primary/30">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -524,8 +520,7 @@ function MasterTimetableContent() {
                 </div>
               )}
             </div>
-          </div>
-        </div>
+        </AccessibleDialog>
       )}
 
       <SettingsModal
@@ -548,7 +543,7 @@ export default function MasterTimetablePage() {
   return (
     <Suspense
       fallback={
-        <div className="h-screen overflow-hidden bg-theme-main relative">
+        <div className="min-h-dvh overflow-x-hidden bg-theme-main relative" role="status" aria-label="Loading timetable">
           <div className="theme-effect-bg"></div>
           <div className="h-20 w-full glass-panel !rounded-none !border-x-0 !border-t-0 opacity-50"></div>
           <div className="px-6 py-4 mt-2">

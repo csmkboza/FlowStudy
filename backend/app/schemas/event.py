@@ -1,14 +1,13 @@
-from pydantic import BaseModel
 from datetime import datetime
-from typing import Optional
+
+from pydantic import BaseModel, ConfigDict
+
 
 class CalendarEvent(BaseModel):
-    id: Optional[str] = None
+    id: str | None = None
     title: str
     start_time: datetime
-    end_time: datetime
-    location: Optional[str] = None
-    description: Optional[str] = None
-    
-    class Config:
-        from_attributes = True
+    end_time: datetime | None = None
+    location: str | None = None
+    description: str | None = None
+    model_config = ConfigDict(from_attributes=True)

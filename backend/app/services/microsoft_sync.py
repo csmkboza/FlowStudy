@@ -1,25 +1,35 @@
+import logging
+from datetime import UTC, date, datetime
+
 import httpx
 from icalendar import Calendar
-from datetime import datetime, timezone, date
-from app.models.user import User
 from sqlalchemy.orm import Session
 
-async def fetch_calendar_events(user: User, db: Session):
-    if not user.timetable_ics_url:
+from app.models.user import User
+from app.schemas.event import CalendarEvent
+from app.services.safe_ics_fetch import UnsafeICSURLError, fetch_ics
+
+logger = logging.getLogger(__name__)
+
+
+async def fetch_calendar_events(
+    user: User,
+    db: Session,
+) -> list[CalendarEvent]:
+    timetable_ics_url = user.timetable_ics_url
+    if not timetable_ics_url:
         return []
 
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.get(user.timetable_ics_url)
-        response.raise_for_status()
-    except Exception as e:
-        print(f"Failed to fetch Timetable Feed: {e}")
+        ics_data = await fetch_ics(timetable_ics_url)
+    except (httpx.HTTPError, UnsafeICSURLError):
+        logger.warning("Timetable calendar feed could not be fetched safely")
         return []
 
     try:
-        cal = Calendar.from_ical(response.content)
-        now = datetime.now(timezone.utc)
-        events = []
+        cal = Calendar.from_ical(ics_data)
+        now = datetime.now(UTC)
+        events: list[CalendarEvent] = []
         
         for component in cal.walk('vevent'):
             start_prop = component.get('dtstart')
@@ -32,23 +42,31 @@ async def fetch_calendar_events(user: User, db: Session):
             end_time = end_prop.dt if end_prop and hasattr(end_prop, 'dt') else None
 
             if type(start_time) is date:
-                start_time = datetime.combine(start_time, datetime.min.time()).replace(tzinfo=timezone.utc)
-            
+                start_time = datetime.combine(start_time, datetime.min.time()).replace(tzinfo=UTC)
+            if type(end_time) is date:
+                end_time = datetime.combine(end_time, datetime.min.time()).replace(
+                    tzinfo=UTC
+                )
+
             if start_time.tzinfo is None:
-                start_time = start_time.replace(tzinfo=timezone.utc)
-            
+                start_time = start_time.replace(tzinfo=UTC)
+            if end_time is not None and end_time.tzinfo is None:
+                end_time = end_time.replace(tzinfo=UTC)
+
             if start_time >= now:
-                events.append({
-                    "title": str(component.get('summary', 'Class')),
-                    "location": str(component.get('location', 'TBD')),
-                    "start_time": start_time.isoformat(),
-                    "end_time": end_time.isoformat() if end_time else None,
-                })
-        
-        events.sort(key=lambda x: x["start_time"])
+                events.append(
+                    CalendarEvent(
+                        title=str(component.get("summary", "Class")),
+                        location=str(component.get("location", "TBD")),
+                        start_time=start_time,
+                        end_time=end_time,
+                    )
+                )
+
+        events.sort(key=lambda event: event.start_time)
         
         return events[:10]
         
-    except Exception as e:
-        print(f"Timetable Parsing Error: {repr(e)}")
+    except (TypeError, ValueError):
+        logger.exception("Timetable calendar parsing failed")
         return []

@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { SITE_ORIGIN } from '../lib/metadata';
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -6,15 +7,16 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: '*',
       allow: '/',
       disallow: [
-        '/dashboard/', 
-        '/timetable/', 
-        '/assignments/',
-        '/challenge/',
-        '/focus/',
-        '/feedback/',
-        '/onboarding/'
+        '/dashboard',
+        '/timetable',
+        '/assignments',
+        '/challenge',
+        '/focus',
+        '/feedback',
+        '/onboarding',
       ],
     },
-    sitemap: 'https://flowstudy.co.uk/sitemap.xml',
+    sitemap: `${SITE_ORIGIN}/sitemap.xml`,
+    host: SITE_ORIGIN,
   };
 }
