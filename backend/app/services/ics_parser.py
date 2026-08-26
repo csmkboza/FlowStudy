@@ -1,7 +1,10 @@
-import httpx
-from icalendar import Calendar
-import uuid
 import re
+import uuid
+
+from icalendar import Calendar
+
+from app.services.safe_ics_fetch import fetch_ics
+
 
 class ICSParserService:
 
@@ -52,37 +55,7 @@ class ICSParserService:
     
     @staticmethod
     async def fetch_ics_data(url: str) -> str:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(url)
-            response.raise_for_status()
-            return response.text
-
-    @staticmethod
-    def parse_canvas_assignments(ics_string: str) -> list:
-        cal = Calendar.from_ical(ics_string)
-        assignments = []
-        
-        for component in cal.walk('vevent'):
-            summary = str(component.get('summary', 'Untitled Assignment'))
-            dtstart = component.get('dtstart')
-            due_date_str = "2026-08-01"
-            if dtstart:
-                dt = dtstart.dt
-                if hasattr(dt, 'date'):
-                    due_date_str = dt.date().isoformat()
-                else:
-                    due_date_str = dt.isoformat()
-
-            assignments.append({
-                "id": str(uuid.uuid4()),
-                "title": summary.replace("Assignment: ", "").strip(),
-                "course": "University Course", 
-                "dueDate": due_date_str,
-                "status": "todo",
-                "priority": "medium"
-            })
-            
-        return assignments
+        return (await fetch_ics(url)).decode("utf-8-sig", errors="replace")
 
     @staticmethod
     def parse_timetable_events(ics_string: str) -> list:

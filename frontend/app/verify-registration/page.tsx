@@ -1,26 +1,46 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { showToast } from "../../components/GlobalToast";
 import { trackEvent } from "../../lib/telemetry";
+
+type PendingRegistration = { registrationId: string; email: string };
+
+const subscribeToRegistration = () => () => {};
+
+const readPendingRegistration = () =>
+  sessionStorage.getItem("flowstudy_temp_reg");
+
+const parsePendingRegistration = (storedData: string | null): PendingRegistration | null => {
+  if (!storedData) return null;
+  try {
+    const parsed = JSON.parse(storedData) as Partial<PendingRegistration>;
+    if (typeof parsed.registrationId !== "string" || typeof parsed.email !== "string") {
+      return null;
+    }
+    return { registrationId: parsed.registrationId, email: parsed.email };
+  } catch {
+    return null;
+  }
+};
 
 export default function VerifyRegistrationPage() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [tempData, setTempData] = useState<{ name: string, email: string, password: string } | null>(null);
+  const storedData = useSyncExternalStore(
+    subscribeToRegistration,
+    readPendingRegistration,
+    () => null,
+  );
+  const tempData = useMemo(() => parsePendingRegistration(storedData), [storedData]);
 
   useEffect(() => {
-    const storedData = sessionStorage.getItem("flowstudy_temp_reg");
-    if (!storedData) {
-      router.push("/register");
-      return;
-    }
-    setTempData(JSON.parse(storedData));
-  }, [router]);
+    if (!tempData) router.replace("/register");
+  }, [router, tempData]);
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,9 +54,7 @@ export default function VerifyRegistrationPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: tempData.name,
-          email: tempData.email,
-          password: tempData.password,
+          registration_id: tempData.registrationId,
           code: code
         })
       });
@@ -70,7 +88,7 @@ export default function VerifyRegistrationPage() {
   if (!tempData) return null;
 
   return (
-    <div className="min-h-screen overflow-y-auto custom-scrollbar bg-theme-main flex flex-col items-center justify-center p-6 relative overflow-hidden transition-colors duration-500">
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main flex flex-col items-center justify-center p-6 pt-24 sm:pt-6 relative transition-colors duration-500">
       
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
@@ -99,16 +117,16 @@ export default function VerifyRegistrationPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
             </svg>
           </div>
-          <h2 className="text-3xl font-extrabold text-theme-text tracking-tight mb-3">Check Your Email</h2>
+          <h1 className="text-3xl font-extrabold text-theme-text tracking-tight mb-3">Check Your Email</h1>
           <p className="text-sm text-theme-muted font-medium leading-relaxed">
-            We sent a secure 6-digit code to <br/>
+            If registration can continue, a secure code was sent to <br/>
             <span className="font-semibold text-theme-text tracking-wide">{tempData.email}</span>
           </p>
         </div>
 
         {/* Error Alert */}
         {error && (
-          <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
+          <div id="registration-code-error" role="alert" className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
             <svg className="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
             {error}
           </div>
@@ -117,13 +135,20 @@ export default function VerifyRegistrationPage() {
         {/* Form */}
         <form onSubmit={handleVerify} className="space-y-6">
           <div>
-            <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2 text-center">
+            <label htmlFor="registration-code" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2 text-center">
               Security Code
             </label>
             <input
               type="text"
+              id="registration-code"
+              name="registration-code"
+              autoComplete="one-time-code"
+              inputMode="numeric"
               required
               maxLength={6}
+              pattern="[0-9]{6}"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "registration-code-error" : undefined}
               className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-4 text-2xl tracking-[0.5em] text-center text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all font-mono placeholder-gray-500 shadow-inner"
               placeholder="000000"
               value={code}

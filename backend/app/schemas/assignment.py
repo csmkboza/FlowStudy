@@ -1,6 +1,8 @@
 from datetime import date
 from enum import Enum
-from pydantic import BaseModel
+
+from pydantic import BaseModel, ConfigDict
+
 
 class StatusEnum(str, Enum):
     PENDING = "todo"
@@ -23,7 +25,8 @@ class AssignmentBase(BaseModel):
 class AssignmentCreate(AssignmentBase):
     pass
 
-class AssignmentUpdate(AssignmentBase):
+
+class AssignmentUpdate(BaseModel):
     title: str | None = None
     description: str | None = None
     module: str | None = None
@@ -33,6 +36,4 @@ class AssignmentUpdate(AssignmentBase):
 
 class AssignmentResponse(AssignmentBase):
     id: int
-
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

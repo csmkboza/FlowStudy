@@ -1,18 +1,28 @@
-from sqlalchemy import Column, Integer, String, DateTime
+from datetime import UTC, datetime
+
+from sqlalchemy import DateTime, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
 from app.db.database import Base
-from datetime import datetime, timezone, timedelta
+
 
 class OTPCode(Base):
     __tablename__ = "otp_codes"
 
-    id = Column(Integer, primary_key=True, index=True)
-    email = Column(String, index=True, nullable=False)
-    code = Column(String, nullable=False)
-    purpose = Column(String, nullable=False)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    email: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String, nullable=False)
+    purpose: Mapped[str] = mapped_column(String, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    def is_valid(self):
-        now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
-        db_time = self.expires_at.replace(tzinfo=None)
-
-        return now_utc < db_time
+    def is_valid(self) -> bool:
+        expires_at = self.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        return datetime.now(UTC) < expires_at

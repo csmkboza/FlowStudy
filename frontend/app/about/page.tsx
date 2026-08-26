@@ -1,21 +1,23 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import Navbar from "../../components/Navbar";
+import { useAuth } from "../../lib/AuthContext";
 
 export default function AboutPage() {
-  const [isClient, setIsClient] = useState(false);
   const blobRef = useRef<HTMLDivElement | null>(null);
   const targetPos = useRef({ x: 0, y: 0 });
   const currentPos = useRef({ x: 0, y: 0 });
   const rafRef = useRef<number | null>(null);
   
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { status } = useAuth();
+  const isLoggedIn = status === "authenticated";
 
   useEffect(() => {
-    setIsClient(true);
-    setIsLoggedIn(!!localStorage.getItem('flowstudy_token'));
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hasMouse = window.matchMedia("(pointer: fine)").matches;
+    if (reducedMotion || !hasMouse) return;
 
     const onMove = (ev: MouseEvent) => {
       targetPos.current.x = ev.clientX;
@@ -54,11 +56,10 @@ export default function AboutPage() {
   }, []);
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
 
       {/* Dynamic Cursor Glow */}
-      {isClient && (
-        <div
+      <div
           ref={blobRef}
           className="pointer-events-none fixed z-30 hidden md:block"
           style={{
@@ -73,7 +74,6 @@ export default function AboutPage() {
             willChange: 'transform', 
           }}
         />
-      )}
 
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
@@ -105,9 +105,9 @@ export default function AboutPage() {
             <div className="w-12 h-12 bg-theme-primary/20 rounded-xl flex items-center justify-center mb-6 border border-theme-primary/30">
               <svg className="w-6 h-6 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
             </div>
-            <h3 className="text-xl font-bold text-theme-text mb-4">The Mission</h3>
+            <h2 className="text-xl font-bold text-theme-text mb-4">The Mission</h2>
             <p className="text-sm text-theme-muted leading-relaxed">
-              Modern students shouldn't have to bounce between three different portals just to figure out where their next lecture is. We built FlowStudy to aggregate complex ICS feeds into a single, unified interface, leveraging AI to automatically triage tasks and generate custom study materials on the fly.
+              {"Modern students shouldn't have to bounce between three different portals just to figure out where their next lecture is. We built FlowStudy to aggregate complex ICS feeds into a single, unified interface, leveraging AI to automatically triage tasks and generate custom study materials on the fly."}
             </p>
             <p className="text-sm text-theme-primary font-bold mt-4">We are committed to continuous updates and feature expansion across 2026 and beyond.</p>
           </div>
@@ -116,7 +116,7 @@ export default function AboutPage() {
             <div className="w-12 h-12 bg-theme-accent/20 rounded-xl flex items-center justify-center mb-6 border border-theme-accent/30">
               <svg className="w-6 h-6 text-theme-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>
             </div>
-            <h3 className="text-xl font-bold text-theme-text mb-4">Powered by Modern SaaS</h3>
+            <h2 className="text-xl font-bold text-theme-text mb-4">Powered by Modern SaaS</h2>
             <p className="text-sm text-theme-muted leading-relaxed mb-6">
               Built on a resilient, decoupled architecture designed for high availability and strict data isolation.
             </p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { APP_THEMES } from "../lib/constants";
+import AccessibleDialog from "./AccessibleDialog";
 
 interface ThemeModalProps {
   currentTheme: string;
@@ -16,11 +17,14 @@ export default function ThemeModal({
   closeModal,
 }: ThemeModalProps) {
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity" onClick={closeModal}>
-      <div className="glass-panel p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up" onClick={e => e.stopPropagation()}>
+    <AccessibleDialog
+      labelledBy="theme-dialog-title"
+      onClose={closeModal}
+      overlayClassName="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity"
+    >
         <div className="flex justify-between items-center mb-6 relative z-10">
-          <h3 className="text-2xl font-bold text-theme-text">Application Theme</h3>
-          <button onClick={closeModal} className="text-theme-muted hover:text-theme-text transition-colors active:scale-95 text-xl">✕</button>
+          <h2 id="theme-dialog-title" className="text-2xl font-bold text-theme-text">Application Theme</h2>
+          <button type="button" onClick={closeModal} aria-label="Close appearance settings" className="text-theme-muted hover:text-theme-text transition-colors active:scale-95 text-xl">✕</button>
         </div>
         
         <div className="grid grid-cols-2 gap-3 relative z-10">
@@ -28,6 +32,7 @@ export default function ThemeModal({
             const isSelected = currentTheme === theme.id;
             return (
               <button
+                type="button"
                 key={theme.id}
                 onClick={() => {
                   setCurrentTheme(theme.id);
@@ -42,11 +47,10 @@ export default function ThemeModal({
           })}
         </div>
         <div className="mt-8 relative z-10">
-          <button onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
+          <button type="button" onClick={handleSaveTheme} className="w-full py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-[0.98]">
             Save Appearance
           </button>
         </div>
-      </div>
-    </div>
+    </AccessibleDialog>
   );
 }

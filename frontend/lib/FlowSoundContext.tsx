@@ -49,13 +49,13 @@ export function FlowSoundProvider({ children }: { children: React.ReactNode }) {
     }, 2500); 
   };
 
-  // 1. Initial Mount Sync (Runs once to prevent volume/mute mismatch)
+  // Keep the media element synchronized with React state.
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.volume = volume;
       audioRef.current.muted = isMuted;
     }
-  }, []);
+  }, [isMuted, volume]);
 
   // 2. Stable Event Listener Bindings (Will not re-bind when sliding volume)
   useEffect(() => {
@@ -76,7 +76,7 @@ export function FlowSoundProvider({ children }: { children: React.ReactNode }) {
       setStreamStatus((prev) => prev !== "failed" ? "idle" : prev);
     };
 
-    const handleError = (e: Event) => {
+    const handleError = () => {
       const mediaError = audio.error;
       
       if (intentionalActionRef.current || mediaError?.code === MediaError.MEDIA_ERR_ABORTED) {

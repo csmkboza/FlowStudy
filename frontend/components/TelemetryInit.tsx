@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { initTelemetryCycle } from "../lib/telemetry";
+import { useEffect } from "react";
+import { useAuth } from "../lib/AuthContext";
+import { initTelemetryCycle, setTelemetryAuthentication } from "../lib/telemetry";
 
 export default function TelemetryInit() {
-  const initialized = useRef(false);
+  const { status } = useAuth();
 
   useEffect(() => {
-    if (!initialized.current) {
-      initTelemetryCycle();
-      initialized.current = true;
-    }
+    setTelemetryAuthentication(status === "authenticated");
+  }, [status]);
+
+  useEffect(() => {
+    return initTelemetryCycle();
   }, []);
 
   return null; 
