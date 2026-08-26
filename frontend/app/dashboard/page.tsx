@@ -87,7 +87,7 @@ function DashboardContent() {
     if (typeof window === "undefined") return true;
     return !localStorage.getItem("flowstudy_user");
   });
-  
+
   const [loading, setLoading] = useState(() => {
     if (typeof window === "undefined") return true;
     return !localStorage.getItem("flowstudy_dashboard");
@@ -297,15 +297,15 @@ function DashboardContent() {
         if (res.ok) {
           const userData = await res.json();
           setUser(userData);
-          localStorage.setItem("flowstudy_user", JSON.stringify(userData)); 
-          
+          localStorage.setItem("flowstudy_user", JSON.stringify(userData));
+
           if (userData.theme) {
             localStorage.setItem("flowstudy_theme", userData.theme);
             document.documentElement.setAttribute("data-theme", userData.theme);
           }
-          
+
           setIsAuthChecking(false);
-          
+
           await fetchDashboard();
         } else {
           router.push("/login");
@@ -673,8 +673,6 @@ function DashboardContent() {
   const hasProfileChanges = editName.trim() !== currentProfileName || editEmail.trim() !== currentProfileEmail || editUniversity.trim() !== currentProfileUniversity || editCourse.trim() !== (user?.course || "").trim();
   const isEmailErrorState = emptyFields.includes("email") || (editEmail.trim().length > 0 && !isUniversityEmail(editEmail));
   const isSynced = dashboardData?.canvas_linked && dashboardData?.timetable_linked;
-
-  // FIX: Identify if data is completely empty to display educational placeholders
   const stats = dashboardData?.health_stats;
   const isCalibrating = !stats || (stats.focus_stamina === 0 && stats.active_days_this_week === 0 && stats.current_streak === 0);
 
@@ -931,9 +929,9 @@ function DashboardContent() {
                         {stats?.current_streak} Day Streak
                       </span>
                     ) : isCalibrating ? (
-                       <span className="text-[10px] font-medium text-theme-muted flex items-center gap-1 mt-0.5">
-                         Log in daily to build streak
-                       </span>
+                      <span className="text-[10px] font-medium text-theme-muted flex items-center gap-1 mt-0.5">
+                        Log in daily to build streak
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -1123,36 +1121,36 @@ function DashboardContent() {
           overlayClassName={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-all duration-300 ${emptyFields.length > 0 ? 'bg-red-950/20' : ''}`}
           className="glass-panel p-8 max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto custom-scrollbar relative animate-fade-in-up"
         >
-            <h2 id="edit-profile-title" className="text-xl font-bold text-theme-text mb-6">Edit Profile</h2>
-            <div className="space-y-4 mb-8">
-              <div>
-                <label htmlFor="profile-name" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("name") ? "text-red-500" : "text-theme-muted"}`}>Full Name</label>
-                <input id="profile-name" name="name" type="text" autoComplete="name" required value={editName} maxLength={100} aria-invalid={emptyFields.includes("name")} onChange={(e) => { setEditName(e.target.value); if (emptyFields.includes("name")) setEmptyFields(prev => prev.filter(f => f !== "name")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
-              </div>
-              <div>
-                <label htmlFor="profile-email" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${isEmailErrorState ? "text-red-500" : "text-theme-muted"}`}>Email Address</label>
-                <input id="profile-email" name="email" type="email" autoComplete="email" required value={editEmail} maxLength={254} aria-invalid={isEmailErrorState} aria-describedby={isEmailErrorState ? "profile-email-error" : undefined} onChange={(e) => { setEditEmail(e.target.value); if (emptyFields.includes("email")) setEmptyFields(prev => prev.filter(f => f !== "email")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
-                {isEmailErrorState && <p id="profile-email-error" role="alert" className="mt-2 text-xs text-red-500 font-medium">Use a supported university email address.</p>}
-              </div>
-              <div>
-                <label htmlFor="profile-university" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("university") ? "text-red-500" : "text-theme-muted"}`}>University</label>
-                <div className="relative">
-                  <select id="profile-university" name="university" value={editUniversity} aria-invalid={emptyFields.includes("university")} onChange={(e) => { setEditUniversity(e.target.value); if (emptyFields.includes("university")) setEmptyFields(prev => prev.filter(f => f !== "university")); }} className={`w-full appearance-none bg-black/40 border rounded-xl px-4 py-3.5 pr-11 text-sm text-theme-text shadow-inner focus:outline-none transition-all cursor-pointer ${emptyFields.includes("university") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary hover:border-theme-primary/50"}`}>
-                    <option value="" disabled className="bg-theme-panel text-theme-muted">Select your university</option>
-                    {universities.map((uni) => <option key={uni.id || uni.name} value={uni.name} className="bg-theme-panel text-theme-text">{uni.name}</option>)}
-                  </select>
-                  <div className={`pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 ${emptyFields.includes("university") ? "text-red-500" : "text-theme-muted"}`}><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg></div>
-                </div>
-              </div>
-              <div>
-                <label htmlFor="profile-course" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("course") ? "text-red-500" : "text-theme-muted"}`}>Program / Course</label>
-                <input id="profile-course" name="course" type="text" autoComplete="organization-title" maxLength={150} value={editCourse} aria-invalid={emptyFields.includes("course")} onChange={(e) => { setEditCourse(e.target.value); if (emptyFields.includes("course")) setEmptyFields(prev => prev.filter(f => f !== "course")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("course") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} placeholder="e.g. BSc Computer Science" />
+          <h2 id="edit-profile-title" className="text-xl font-bold text-theme-text mb-6">Edit Profile</h2>
+          <div className="space-y-4 mb-8">
+            <div>
+              <label htmlFor="profile-name" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("name") ? "text-red-500" : "text-theme-muted"}`}>Full Name</label>
+              <input id="profile-name" name="name" type="text" autoComplete="name" required value={editName} maxLength={100} aria-invalid={emptyFields.includes("name")} onChange={(e) => { setEditName(e.target.value); if (emptyFields.includes("name")) setEmptyFields(prev => prev.filter(f => f !== "name")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
+            </div>
+            <div>
+              <label htmlFor="profile-email" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${isEmailErrorState ? "text-red-500" : "text-theme-muted"}`}>Email Address</label>
+              <input id="profile-email" name="email" type="email" autoComplete="email" required value={editEmail} maxLength={254} aria-invalid={isEmailErrorState} aria-describedby={isEmailErrorState ? "profile-email-error" : undefined} onChange={(e) => { setEditEmail(e.target.value); if (emptyFields.includes("email")) setEmptyFields(prev => prev.filter(f => f !== "email")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
+              {isEmailErrorState && <p id="profile-email-error" role="alert" className="mt-2 text-xs text-red-500 font-medium">Use a supported university email address.</p>}
+            </div>
+            <div>
+              <label htmlFor="profile-university" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("university") ? "text-red-500" : "text-theme-muted"}`}>University</label>
+              <div className="relative">
+                <select id="profile-university" name="university" value={editUniversity} aria-invalid={emptyFields.includes("university")} onChange={(e) => { setEditUniversity(e.target.value); if (emptyFields.includes("university")) setEmptyFields(prev => prev.filter(f => f !== "university")); }} className={`w-full appearance-none bg-black/40 border rounded-xl px-4 py-3.5 pr-11 text-sm text-theme-text shadow-inner focus:outline-none transition-all cursor-pointer ${emptyFields.includes("university") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary hover:border-theme-primary/50"}`}>
+                  <option value="" disabled className="bg-theme-panel text-theme-muted">Select your university</option>
+                  {universities.map((uni) => <option key={uni.id || uni.name} value={uni.name} className="bg-theme-panel text-theme-text">{uni.name}</option>)}
+                </select>
+                <div className={`pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 ${emptyFields.includes("university") ? "text-red-500" : "text-theme-muted"}`}><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg></div>
               </div>
             </div>
-            <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setIsEditProfileOpen(false)} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
-              <button type="button" onClick={handleUpdateProfileRequest} disabled={isUpdatingAccount || !hasProfileChanges} className={`px-4 py-2 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 ${hasProfileChanges && !isUpdatingAccount ? "bg-theme-primary hover:opacity-90 text-[var(--btn-text)] shadow-xp-glow" : "glass-panel opacity-70 shadow-none cursor-not-allowed text-theme-muted"}`}>{isUpdatingAccount ? "Saving..." : "Save Changes"}</button>
+            <div>
+              <label htmlFor="profile-course" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("course") ? "text-red-500" : "text-theme-muted"}`}>Program / Course</label>
+              <input id="profile-course" name="course" type="text" autoComplete="organization-title" maxLength={150} value={editCourse} aria-invalid={emptyFields.includes("course")} onChange={(e) => { setEditCourse(e.target.value); if (emptyFields.includes("course")) setEmptyFields(prev => prev.filter(f => f !== "course")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("course") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} placeholder="e.g. BSc Computer Science" />
             </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setIsEditProfileOpen(false)} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
+            <button type="button" onClick={handleUpdateProfileRequest} disabled={isUpdatingAccount || !hasProfileChanges} className={`px-4 py-2 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 ${hasProfileChanges && !isUpdatingAccount ? "bg-theme-primary hover:opacity-90 text-[var(--btn-text)] shadow-xp-glow" : "glass-panel opacity-70 shadow-none cursor-not-allowed text-theme-muted"}`}>{isUpdatingAccount ? "Saving..." : "Save Changes"}</button>
+          </div>
         </AccessibleDialog>
       )}
 
@@ -1164,13 +1162,13 @@ function DashboardContent() {
           overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity"
           className="glass-panel !border-red-500/30 p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up"
         >
-            <div className="absolute top-0 left-0 w-full h-1 bg-red-500"></div>
-            <h2 id="delete-account-title" className="text-2xl font-bold text-theme-text mb-2">Delete Account</h2>
-            <p id="delete-account-description" className="text-sm text-theme-muted mb-6 leading-relaxed">Are you absolutely sure? This action cannot be undone. This will permanently delete your account, wipe your calendar integrations, and erase all AI conversation history.</p>
-            <div className="flex justify-end gap-3 mt-8">
-              <button type="button" onClick={() => setIsDeleteAccountOpen(false)} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
-              <button type="button" onClick={handleDeleteAccountRequest} className="px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white text-sm font-bold rounded-xl shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all active:scale-95">Yes, delete everything</button>
-            </div>
+          <div className="absolute top-0 left-0 w-full h-1 bg-red-500"></div>
+          <h2 id="delete-account-title" className="text-2xl font-bold text-theme-text mb-2">Delete Account</h2>
+          <p id="delete-account-description" className="text-sm text-theme-muted mb-6 leading-relaxed">Are you absolutely sure? This action cannot be undone. This will permanently delete your account, wipe your calendar integrations, and erase all AI conversation history.</p>
+          <div className="flex justify-end gap-3 mt-8">
+            <button type="button" onClick={() => setIsDeleteAccountOpen(false)} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
+            <button type="button" onClick={handleDeleteAccountRequest} className="px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white text-sm font-bold rounded-xl shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all active:scale-95">Yes, delete everything</button>
+          </div>
         </AccessibleDialog>
       )}
 
@@ -1182,17 +1180,17 @@ function DashboardContent() {
           overlayClassName="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity"
           className="glass-panel p-8 max-w-sm w-full relative animate-fade-in-up"
         >
-            <h2 id="security-check-title" className="text-xl font-bold text-theme-text mb-2">Security Check</h2>
-            <p id="security-check-description" className="text-sm text-theme-muted mb-6">{otpPurpose === "edit" ? "Enter the 6-digit code sent to verify these profile changes." : "Enter the 6-digit code sent to your email to confirm deletion."}</p>
-            {otpError && <div id="account-verification-error" role="alert" className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm text-center">{otpError}</div>}
-            <form onSubmit={handleVerifyAction}>
-              <label htmlFor="account-verification-code" className="sr-only">Verification code</label>
-              <input id="account-verification-code" name="verification-code" type="text" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required maxLength={6} value={verificationCode} aria-invalid={Boolean(otpError)} aria-describedby={otpError ? "account-verification-error" : undefined} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))} className="w-full bg-black/40 border border-theme-border rounded-xl px-4 py-4 mb-6 text-2xl tracking-[0.5em] text-center text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all font-mono placeholder-gray-700 shadow-inner" placeholder="000000" />
-              <div className="flex justify-end gap-3">
-                <button type="button" onClick={() => { setIsOtpModalOpen(false); setVerificationCode(""); }} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
-                <button type="submit" disabled={verificationCode.length !== 6} className="px-4 py-2 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">Verify & Confirm</button>
-              </div>
-            </form>
+          <h2 id="security-check-title" className="text-xl font-bold text-theme-text mb-2">Security Check</h2>
+          <p id="security-check-description" className="text-sm text-theme-muted mb-6">{otpPurpose === "edit" ? "Enter the 6-digit code sent to verify these profile changes." : "Enter the 6-digit code sent to your email to confirm deletion."}</p>
+          {otpError && <div id="account-verification-error" role="alert" className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm text-center">{otpError}</div>}
+          <form onSubmit={handleVerifyAction}>
+            <label htmlFor="account-verification-code" className="sr-only">Verification code</label>
+            <input id="account-verification-code" name="verification-code" type="text" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required maxLength={6} value={verificationCode} aria-invalid={Boolean(otpError)} aria-describedby={otpError ? "account-verification-error" : undefined} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))} className="w-full bg-black/40 border border-theme-border rounded-xl px-4 py-4 mb-6 text-2xl tracking-[0.5em] text-center text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all font-mono placeholder-gray-700 shadow-inner" placeholder="000000" />
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => { setIsOtpModalOpen(false); setVerificationCode(""); }} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
+              <button type="submit" disabled={verificationCode.length !== 6} className="px-4 py-2 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">Verify & Confirm</button>
+            </div>
+          </form>
         </AccessibleDialog>
       )}
 
@@ -1203,117 +1201,140 @@ function DashboardContent() {
           overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
           className="glass-panel p-8 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto custom-scrollbar animate-fade-in-up"
         >
-            <div className="flex justify-between items-center mb-6">
-              <h2 id="arena-setup-title" className="text-xl font-bold text-theme-text tracking-wide">Configure Challenge</h2>
-              <button type="button" onClick={() => setShowArenaSetup(false)} aria-label="Close challenge setup" className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
-            </div>
-            <div className="space-y-4">
+          <div className="flex justify-between items-center mb-6">
+            <h2 id="arena-setup-title" className="text-xl font-bold text-theme-text tracking-wide">Configure Challenge</h2>
+            <button type="button" onClick={() => setShowArenaSetup(false)} aria-label="Close challenge setup" className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
+          </div>
+          <div className="space-y-4">
 
-              <div>
-                <span id="review-mode-label" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Review Mode</span>
-                <div role="group" aria-labelledby="review-mode-label" className="flex gap-2 p-1 glass-panel !bg-black/20 !border-theme-border/50 rounded-xl mb-4">
-                  <button
-                    type="button"
-                    aria-pressed={arenaConfig.topics === "adaptive"}
-                    onClick={() => setArenaConfig(prev => ({ ...prev, topics: "adaptive" }))}
-                    className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics === "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
-                  >
-                    Adaptive
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={arenaConfig.topics !== "adaptive"}
-                    onClick={() => setArenaConfig(prev => ({ ...prev, topics: prev.topics === "adaptive" ? "" : prev.topics }))}
-                    className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics !== "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
-                  >
-                    Manual
-                  </button>
-                </div>
+            <div>
+              <span id="review-mode-label" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Review Mode</span>
+              <div role="group" aria-labelledby="review-mode-label" className="flex gap-2 p-1 glass-panel !bg-black/20 !border-theme-border/50 rounded-xl mb-4">
+                <button
+                  type="button"
+                  aria-pressed={arenaConfig.topics === "adaptive"}
+                  onClick={() => setArenaConfig(prev => ({ ...prev, topics: "adaptive" }))}
+                  className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics === "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
+                >
+                  Adaptive
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={arenaConfig.topics !== "adaptive"}
+                  onClick={() => setArenaConfig(prev => ({ ...prev, topics: prev.topics === "adaptive" ? "" : prev.topics }))}
+                  className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics !== "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
+                >
+                  Manual
+                </button>
               </div>
+            </div>
 
-              <div>
-                <label htmlFor="arena-module" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Module / Subject</label>
-                {availableModules.length > 0 && !arenaConfig.isCustomModule ? (
-                  <select id="arena-module" name="module" value={arenaConfig.module} onChange={(e) => { if (e.target.value === "custom") { setArenaConfig({ ...arenaConfig, module: "", isCustomModule: true }); } else { setArenaConfig({ ...arenaConfig, module: e.target.value }); } }} className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner appearance-none cursor-pointer">
-                    <option value="" disabled className="bg-theme-main text-theme-muted">Select an active module</option>
-                    {availableModules.map(m => <option key={m} value={m} className="bg-theme-main text-theme-text">{m}</option>)}
-                    <option value="custom" className="bg-theme-main text-theme-primary font-bold">Create Custom Module...</option>
-                  </select>
-                ) : (
-                  <div className="relative">
-                    <input id="arena-module" name="module" type="text" autoComplete="off" maxLength={120} placeholder="Enter the broad module name..." className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500" value={arenaConfig.module} onChange={(e) => setArenaConfig({ ...arenaConfig, module: e.target.value })} />
-                    {availableModules.length > 0 && <button type="button" onClick={() => setArenaConfig({ ...arenaConfig, module: "", isCustomModule: false })} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-theme-muted hover:text-theme-primary">Back to List</button>}
+            <div>
+              <label htmlFor="arena-module" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Module / Subject</label>
+              {availableModules.length > 0 && !arenaConfig.isCustomModule ? (
+                <select id="arena-module" name="module" value={arenaConfig.module} onChange={(e) => { if (e.target.value === "custom") { setArenaConfig({ ...arenaConfig, module: "", isCustomModule: true }); } else { setArenaConfig({ ...arenaConfig, module: e.target.value }); } }} className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner appearance-none cursor-pointer">
+                  <option value="" disabled className="bg-theme-main text-theme-muted">Select an active module</option>
+                  {availableModules.map(m => <option key={m} value={m} className="bg-theme-main text-theme-text">{m}</option>)}
+                  <option value="custom" className="bg-theme-main text-theme-primary font-bold">Create Custom Module...</option>
+                </select>
+              ) : (
+                <div className="relative">
+                  <input id="arena-module" name="module" type="text" autoComplete="off" maxLength={120} placeholder="Enter the broad module name..." className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500" value={arenaConfig.module} onChange={(e) => setArenaConfig({ ...arenaConfig, module: e.target.value })} />
+                  {availableModules.length > 0 && <button type="button" onClick={() => setArenaConfig({ ...arenaConfig, module: "", isCustomModule: false })} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-theme-muted hover:text-theme-primary">Back to List</button>}
+                </div>
+              )}
+            </div>
+
+            {arenaConfig.topics !== "adaptive" && (
+              <div className="relative animate-fade-in-up">
+                <label htmlFor="arena-topics" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
+                <input
+                  id="arena-topics"
+                  name="topics"
+                  type="text"
+                  autoComplete="off"
+                  maxLength={500}
+                  placeholder="List key concepts to focus the AI..."
+                  className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500"
+                  value={arenaConfig.topics}
+                  onChange={(e) => {
+                    setArenaConfig({ ...arenaConfig, topics: e.target.value });
+                    setShowTopicSuggestions(true);
+                  }}
+                  onFocus={() => setShowTopicSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowTopicSuggestions(false), 200)}
+                />
+
+                {showTopicSuggestions && filteredTopics.length > 0 && (
+                  <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar border border-theme-border rounded-xl p-2 bg-theme-panel backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+                    <div className="px-3 py-1.5 text-[10px] font-bold text-theme-primary uppercase tracking-wider">
+                      Suggested from {arenaConfig.module || "your schedule"}
+                    </div>
+                    {filteredTopics.map(topic => (
+                      <button
+                        type="button"
+                        key={topic}
+                        onClick={() => handleTopicSelect(topic)}
+                        className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
+                      >
+                        {topic}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
+            )}
 
-              {arenaConfig.topics !== "adaptive" && (
-                <div className="relative animate-fade-in-up">
-                  <label htmlFor="arena-topics" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
-                  <input
-                    id="arena-topics"
-                    name="topics"
-                    type="text"
-                    autoComplete="off"
-                    maxLength={500}
-                    placeholder="List key concepts to focus the AI..."
-                    className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500"
-                    value={arenaConfig.topics}
-                    onChange={(e) => {
-                      setArenaConfig({ ...arenaConfig, topics: e.target.value });
-                      setShowTopicSuggestions(true);
-                    }}
-                    onFocus={() => setShowTopicSuggestions(true)}
-                    onBlur={() => setTimeout(() => setShowTopicSuggestions(false), 200)}
-                  />
-
-                  {showTopicSuggestions && filteredTopics.length > 0 && (
-                    <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar border border-theme-border rounded-xl p-2 bg-theme-panel backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-                      <div className="px-3 py-1.5 text-[10px] font-bold text-theme-primary uppercase tracking-wider">
-                        Suggested from {arenaConfig.module || "your schedule"}
-                      </div>
-                      {filteredTopics.map(topic => (
-                        <button
-                          type="button"
-                          key={topic}
-                          onClick={() => handleTopicSelect(topic)}
-                          className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-theme-text hover:bg-theme-primary/20 hover:text-theme-primary transition-colors border border-transparent hover:border-theme-primary/30"
-                        >
-                          {topic}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div>
-                <span id="arena-difficulty-label" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Difficulty</span>
-                <div role="group" aria-labelledby="arena-difficulty-label" className="flex gap-2">
-                  {["easy", "medium", "hard"].map((diff) => <button type="button" aria-pressed={arenaConfig.diff === diff} key={diff} onClick={() => setArenaConfig({ ...arenaConfig, diff })} className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider border transition-colors active:scale-95 ${arenaConfig.diff === diff ? 'bg-theme-primary/20 border-theme-primary text-theme-primary' : 'bg-black/20 border-theme-border text-theme-muted hover:border-theme-primary/50'}`}>{diff}</button>)}
-                </div>
+            <div>
+              <span id="arena-difficulty-label" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Difficulty</span>
+              <div role="group" aria-labelledby="arena-difficulty-label" className="flex gap-2">
+                {["easy", "medium", "hard"].map((diff) => <button type="button" aria-pressed={arenaConfig.diff === diff} key={diff} onClick={() => setArenaConfig({ ...arenaConfig, diff })} className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider border transition-colors active:scale-95 ${arenaConfig.diff === diff ? 'bg-theme-primary/20 border-theme-primary text-theme-primary' : 'bg-black/20 border-theme-border text-theme-muted hover:border-theme-primary/50'}`}>{diff}</button>)}
               </div>
             </div>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                trackEvent("arena_setup_completed", {
-                  module: arenaConfig.module,
-                  difficulty: arenaConfig.diff,
-                  is_custom_module: arenaConfig.isCustomModule,
-                  is_adaptive: arenaConfig.topics === "adaptive"
-                });
-                router.push(`/challenge?module=${encodeURIComponent(arenaConfig.module)}&topics=${encodeURIComponent(arenaConfig.topics)}&diff=${arenaConfig.diff}`);
-              }}
-              className="w-full mt-8 py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-95 flex justify-center items-center gap-2"
-              disabled={!arenaConfig.module || (!arenaConfig.topics && arenaConfig.topics !== "adaptive")}
-            >
-              {arenaConfig.topics === "adaptive" && (
-                <svg className="w-5 h-5 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-              )}
-              Initialize Engine
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              trackEvent("arena_setup_completed", {
+                module: arenaConfig.module,
+                difficulty: arenaConfig.diff,
+                is_custom_module: arenaConfig.isCustomModule,
+                is_adaptive: arenaConfig.topics === "adaptive",
+              });
+
+              const challengeParams = new URLSearchParams({
+                module: arenaConfig.module,
+                topics: arenaConfig.topics,
+                diff: arenaConfig.diff,
+                run: crypto.randomUUID(),
+              });
+
+              router.push(`/challenge?${challengeParams.toString()}`);
+            }}
+            className="w-full mt-8 py-3.5 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] font-bold rounded-xl transition-all shadow-xp-glow active:scale-95 flex justify-center items-center gap-2"
+            disabled={
+              !arenaConfig.module ||
+              (!arenaConfig.topics && arenaConfig.topics !== "adaptive")
+            }
+          >
+            {arenaConfig.topics === "adaptive" && (
+              <svg
+                className="w-5 h-5 opacity-80"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
+              </svg>
+            )}
+            Initialize Engine
+          </button>
         </AccessibleDialog>
       )}
 
@@ -1324,30 +1345,30 @@ function DashboardContent() {
           overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
           className="glass-panel p-8 w-full max-w-sm animate-fade-in-up"
         >
-            <div className="flex justify-between items-center mb-6">
-              <h2 id="rank-dialog-title" className="text-xl font-bold text-theme-text tracking-wide">Progression Ladder</h2>
-              <button type="button" onClick={() => setShowRankModal(false)} aria-label="Close progression ladder" className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
-            </div>
-            <div className="space-y-3">
-              {[
-                { title: "Novice", min: 1, max: 4, color: "text-gray-400", border: "border-gray-500/30" },
-                { title: "Scholar", min: 5, max: 9, color: "text-green-500", border: "border-green-500/30" },
-                { title: "Architect", min: 10, max: 19, color: "text-blue-500", border: "border-blue-500/30" },
-                { title: "Grandmaster", min: 20, max: 34, color: "text-purple-500", border: "border-purple-500/30" },
-                { title: "Void Walker", min: 35, max: Infinity, color: "text-amber-500", border: "border-amber-500/30" },
-              ].map((rank) => {
-                const isCurrent = userLevel >= rank.min && userLevel <= rank.max;
-                return (
-                  <div key={rank.title} className={`flex items-center justify-between p-4 rounded-xl border transition-all duration-300 ${isCurrent ? `bg-theme-primary/10 border-theme-primary/50 shadow-[0_0_20px_rgba(var(--primary-color),0.15)] scale-[1.02]` : 'bg-black/20 border-theme-border opacity-60 grayscale hover:grayscale-0'}`}>
-                    <div>
-                      <p className={`font-bold ${isCurrent ? 'text-theme-text' : rank.color}`}>{rank.title}</p>
-                      <p className="text-[10px] text-theme-muted font-medium tracking-wider uppercase mt-0.5">{rank.max === Infinity ? `Level ${rank.min}+` : `Levels ${rank.min} - ${rank.max}`}</p>
-                    </div>
-                    {isCurrent && <div className="px-2 py-1 rounded-md bg-theme-primary/20 border border-theme-primary/50 text-[10px] font-bold text-theme-primary animate-pulse">CURRENT</div>}
+          <div className="flex justify-between items-center mb-6">
+            <h2 id="rank-dialog-title" className="text-xl font-bold text-theme-text tracking-wide">Progression Ladder</h2>
+            <button type="button" onClick={() => setShowRankModal(false)} aria-label="Close progression ladder" className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
+          </div>
+          <div className="space-y-3">
+            {[
+              { title: "Novice", min: 1, max: 4, color: "text-gray-400", border: "border-gray-500/30" },
+              { title: "Scholar", min: 5, max: 9, color: "text-green-500", border: "border-green-500/30" },
+              { title: "Architect", min: 10, max: 19, color: "text-blue-500", border: "border-blue-500/30" },
+              { title: "Grandmaster", min: 20, max: 34, color: "text-purple-500", border: "border-purple-500/30" },
+              { title: "Void Walker", min: 35, max: Infinity, color: "text-amber-500", border: "border-amber-500/30" },
+            ].map((rank) => {
+              const isCurrent = userLevel >= rank.min && userLevel <= rank.max;
+              return (
+                <div key={rank.title} className={`flex items-center justify-between p-4 rounded-xl border transition-all duration-300 ${isCurrent ? `bg-theme-primary/10 border-theme-primary/50 shadow-[0_0_20px_rgba(var(--primary-color),0.15)] scale-[1.02]` : 'bg-black/20 border-theme-border opacity-60 grayscale hover:grayscale-0'}`}>
+                  <div>
+                    <p className={`font-bold ${isCurrent ? 'text-theme-text' : rank.color}`}>{rank.title}</p>
+                    <p className="text-[10px] text-theme-muted font-medium tracking-wider uppercase mt-0.5">{rank.max === Infinity ? `Level ${rank.min}+` : `Levels ${rank.min} - ${rank.max}`}</p>
                   </div>
-                );
-              })}
-            </div>
+                  {isCurrent && <div className="px-2 py-1 rounded-md bg-theme-primary/20 border border-theme-primary/50 text-[10px] font-bold text-theme-primary animate-pulse">CURRENT</div>}
+                </div>
+              );
+            })}
+          </div>
         </AccessibleDialog>
       )}
     </div>
