@@ -119,16 +119,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  async redirects() {
-    return [
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "www.flowstudy.co.uk" }],
-        destination: `${canonicalOrigin}/:path*`,
-        permanent: true,
-      },
-    ];
-  },
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
   },
