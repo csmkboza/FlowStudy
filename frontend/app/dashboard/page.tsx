@@ -6,9 +6,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Navbar from "../../components/Navbar";
 import SettingsModal, { isValidIcsLink } from "../../components/SettingsModal";
+import AccessibleDialog from "../../components/AccessibleDialog";
 import { showToast } from "../../components/GlobalToast";
 import { useFlowSound } from "../../lib/FlowSoundContext";
 import { trackEvent } from "../../lib/telemetry";
+import { apiFetch, logout } from "../../lib/api";
 
 type CalendarEvent = { title: string; start_time: string; end_time?: string | null; location: string; };
 type DashboardAssignment = { id: number; title: string; module: string; deadline: string; };
@@ -29,7 +31,12 @@ type DashboardData = {
   };
 };
 
-type ChatMutation = { type: string; new_status?: string; };
+type ChatMutation = {
+  type: "UPDATE_TASK";
+  task_id: string;
+  task_title: string;
+  new_status: "todo" | "in-progress" | "completed";
+};
 type UserProfile = { name: string; email: string; level: number; xp: number; theme: string; ics_url?: string; course?: string; };
 type UniversityOption = { id?: string; name: string; };
 
@@ -50,7 +57,7 @@ const LOADING_MESSAGES = [
 ];
 
 const OTHER_UNIVERSITY = { id: "other", name: "Other / Not Listed" };
-const isUniversityEmail = (email: string) => /@.+\.ac\.uk$/i.test(email.trim());
+const isUniversityEmail = (email: string) => /@(?:.+\.ac\.uk|bpp\.com)$/i.test(email.trim());
 
 function DashboardContent() {
   const router = useRouter();
@@ -88,7 +95,7 @@ function DashboardContent() {
 
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
+  const lastScrollYRef = useRef(0);
 
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: string, content: string }[]>([
@@ -143,23 +150,36 @@ function DashboardContent() {
     }
   }, []);
 
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const currentScrollY = e.currentTarget.scrollTop;
-    
-    if (currentScrollY < 60) {
-      setIsHeaderVisible(true);
-      setLastScrollY(currentScrollY);
-      return;
-    }
+  useEffect(() => {
+    let animationFrame: number | null = null;
 
-    const isScrollingDown = currentScrollY > lastScrollY;
-    const scrollDifference = Math.abs(currentScrollY - lastScrollY);
+    const updateHeader = () => {
+      const currentScrollY = window.scrollY;
+      const previousScrollY = lastScrollYRef.current;
 
-    if (scrollDifference > 15) {
-      setIsHeaderVisible(!isScrollingDown);
-      setLastScrollY(currentScrollY);
-    }
-  };
+      if (currentScrollY < 60) {
+        setIsHeaderVisible(true);
+        lastScrollYRef.current = currentScrollY;
+      } else if (Math.abs(currentScrollY - previousScrollY) > 15) {
+        setIsHeaderVisible(currentScrollY < previousScrollY);
+        lastScrollYRef.current = currentScrollY;
+      }
+
+      animationFrame = null;
+    };
+
+    const handleWindowScroll = () => {
+      if (animationFrame === null) {
+        animationFrame = window.requestAnimationFrame(updateHeader);
+      }
+    };
+
+    window.addEventListener("scroll", handleWindowScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleWindowScroll);
+      if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
+    };
+  }, []);
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
@@ -186,10 +206,8 @@ function DashboardContent() {
 
   useEffect(() => {
     const fetchUniversities = async () => {
-      const token = localStorage.getItem("flowstudy_token");
-      if (!token) return;
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/universities`, { headers: { "Authorization": `Bearer ${token}` } });
+        const response = await apiFetch("/api/v1/users/universities");
         if (!response.ok) throw new Error("Failed to load universities");
         const data = await response.json() as UniversityOption[];
         setUniversities([...data, OTHER_UNIVERSITY]);
@@ -205,14 +223,13 @@ function DashboardContent() {
     if (hasFetched.current) return;
     hasFetched.current = true;
 
-    const fetchDashboard = async (token: string) => {
+    const fetchDashboard = async () => {
       try {
         const hasTriage = sessionStorage.getItem("flowstudy_triage_done") === "true";
-        const dashResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/`, {
-          headers: { "Authorization": `Bearer ${token}`, "X-Client-Has-Triage": hasTriage ? "true" : "false" }
+        const dashResponse = await apiFetch("/api/v1/dashboard/", {
+          headers: { "X-Client-Has-Triage": hasTriage ? "true" : "false" }
         });
 
-        if (dashResponse.status === 401) { router.push("/login"); return; }
         if (!dashResponse.ok) throw new Error(`HTTP error! status: ${dashResponse.status}`);
         const data = await dashResponse.json() as DashboardData;
 
@@ -229,8 +246,8 @@ function DashboardContent() {
         setAvailableModules(extractedModules);
 
         try {
-          const historyResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/chat/history`, {
-            method: "GET", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
+          const historyResponse = await apiFetch("/api/v1/dashboard/chat/history", {
+            method: "GET", headers: { "Content-Type": "application/json" }
           });
 
           if (historyResponse.ok) {
@@ -275,10 +292,8 @@ function DashboardContent() {
     };
 
     const fetchUserProfile = async () => {
-      const token = localStorage.getItem("flowstudy_token");
-      if (!token) { setIsAuthChecking(false); router.push("/login"); return; }
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, { method: "GET", headers: { "Authorization": `Bearer ${token}` } });
+        const res = await apiFetch("/api/v1/users/me", { method: "GET" });
         if (res.ok) {
           const userData = await res.json();
           setUser(userData);
@@ -291,7 +306,7 @@ function DashboardContent() {
           
           setIsAuthChecking(false);
           
-          await fetchDashboard(token);
+          await fetchDashboard();
         } else {
           router.push("/login");
           setIsAuthChecking(false);
@@ -355,23 +370,12 @@ function DashboardContent() {
   const handleClearChat = async () => {
     if (!window.confirm("Are you sure you want to clear your conversation history?")) return;
 
-    const token = localStorage.getItem("flowstudy_token");
-    if (!token) return;
-
     setChatHistory([{ role: "ai", content: "Conversation cleared. How can I help you dominate your schedule today?" }]);
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/chat/history`, {
+      const res = await apiFetch("/api/v1/dashboard/chat/history", {
         method: "DELETE",
-        headers: { "Authorization": `Bearer ${token}` }
       });
-
-      if (res.status === 401) {
-        localStorage.removeItem("flowstudy_token");
-        showToast("Session expired. Please sign in again.", "error");
-        router.push("/login");
-        return;
-      }
 
       if (!res.ok) {
         let detail = "";
@@ -393,9 +397,6 @@ function DashboardContent() {
 
   const handleSendMessage = async () => {
     if (!chatInput.trim() || isChatLoading) return;
-    const token = localStorage.getItem("flowstudy_token");
-    if (!token) return;
-
     const userMsg = { role: "user", content: chatInput };
     setChatHistory((prev) => [...prev, userMsg]);
     setChatInput("");
@@ -404,9 +405,9 @@ function DashboardContent() {
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/chat/`, {
+      const response = await apiFetch("/api/v1/dashboard/chat/", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: chatInput, context: "Live data managed by backend" })
       });
 
@@ -426,27 +427,55 @@ function DashboardContent() {
       setChatHistory(prev => [...prev, { role: "ai", content: data.reply }]);
 
       if (data.mutations && data.mutations.length > 0) {
-        data.mutations.forEach((mutation) => {
-          if (mutation.type === "UPDATE_TASK") {
-            const statusMap: Record<string, string> = { 'todo': 'To Do', 'in-progress': 'In Progress', 'completed': 'Completed' };
-            const statusKey = mutation.new_status;
-            const readableStatus = statusKey ? statusMap[statusKey] || statusKey : "the task";
-            showToast(`AI Agent moved a task to ${readableStatus}`, 'ai');
-            trackEvent("ai_agent_mutation_executed", {
-              mutation_type: "UPDATE_TASK",
-              new_status: mutation.new_status
-            });
-            setDashboardData((prev) => {
-              if (!prev) return prev;
-              const isCompleting = mutation.new_status === "completed";
-              return {
-                ...prev,
-                active_assignments: isCompleting ? Math.max(0, (prev.active_assignments ?? 0) - 1) : (prev.active_assignments ?? 0),
-                completed_assignments: isCompleting ? (prev.completed_assignments ?? 0) + 1 : (prev.completed_assignments ?? 0)
-              };
-            });
+        const statusMap = {
+          "todo": "To Do",
+          "in-progress": "In Progress",
+          "completed": "Completed",
+        } as const;
+
+        for (const mutation of data.mutations) {
+          const readableStatus = statusMap[mutation.new_status];
+          const confirmed = window.confirm(
+            `FlowMind proposes moving “${mutation.task_title}” to ${readableStatus}. Apply this change?`,
+          );
+
+          trackEvent("ai_agent_mutation_proposed", {
+            mutation_type: mutation.type,
+            assignment_id: mutation.task_id,
+            new_status: mutation.new_status,
+            confirmed,
+          });
+          if (!confirmed) continue;
+
+          const updateResponse = await apiFetch(
+            `/api/v1/dashboard/assignments/${mutation.task_id}/status`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: mutation.new_status }),
+            },
+          );
+          if (!updateResponse.ok) {
+            showToast("The proposed task change could not be saved.", "error");
+            continue;
           }
-        });
+
+          showToast(`Moved “${mutation.task_title}” to ${readableStatus}`, "ai");
+          trackEvent("ai_agent_mutation_executed", {
+            mutation_type: mutation.type,
+            assignment_id: mutation.task_id,
+            new_status: mutation.new_status,
+          });
+
+          const refreshed = await apiFetch("/api/v1/dashboard/", {
+            headers: { "X-Client-Has-Triage": "true" },
+          });
+          if (refreshed.ok) {
+            const refreshedData = await refreshed.json() as DashboardData;
+            localStorage.setItem("flowstudy_dashboard", JSON.stringify(refreshedData));
+            setDashboardData(refreshedData);
+          }
+        }
       }
     } catch (e) {
       console.error("Chat failed:", e);
@@ -456,11 +485,9 @@ function DashboardContent() {
   };
 
   const handleMarkAsDone = async (assignmentId: number) => {
-    const token = localStorage.getItem("flowstudy_token");
-    if (!token) return;
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/assignments/${assignmentId}/complete`, {
-        method: "PATCH", headers: { "Authorization": `Bearer ${token}` }
+      const response = await apiFetch(`/api/v1/dashboard/assignments/${assignmentId}/complete`, {
+        method: "PATCH"
       });
       if (response.ok) {
         setDashboardData((prev) => ({
@@ -490,16 +517,16 @@ function DashboardContent() {
     setIsAccountMenuOpen(false);
   };
 
-  const saveNonSensitiveData = async (token: string) => {
+  const saveNonSensitiveData = async () => {
     if (editUniversity.trim() !== currentProfileUniversity) {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/university`, {
-        method: "PATCH", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      await apiFetch("/api/v1/users/me/university", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ university_name: editUniversity.trim() })
       });
     }
     if (editCourse.trim() !== (user?.course || "").trim()) {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings`, {
-        method: "PUT", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      await apiFetch("/api/v1/users/settings", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ course: editCourse.trim() })
       });
     }
@@ -531,18 +558,16 @@ function DashboardContent() {
     setEmptyFields([]);
 
     const emailOrNameChanged = editName.trim() !== currentProfileName || editEmail.trim() !== currentProfileEmail;
-    const token = localStorage.getItem("flowstudy_token") || "";
-
     try {
       if (emailOrNameChanged) {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/request-edit`, {
-          method: "POST", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        const response = await apiFetch("/api/v1/users/me/request-edit", {
+          method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: editName, email: editEmail })
         });
         if (!response.ok) throw new Error("Failed to request OTP");
         setIsEditProfileOpen(false); setOtpPurpose("edit"); setIsOtpModalOpen(true);
       } else {
-        await saveNonSensitiveData(token);
+        await saveNonSensitiveData();
         setDashboardData(prev => prev ? { ...prev, university_name: editUniversity.trim() } : prev);
         setUser(prev => prev ? { ...prev, course: editCourse.trim() } : prev);
         setIsEditProfileOpen(false);
@@ -556,9 +581,8 @@ function DashboardContent() {
   const handleDeleteAccountRequest = async () => {
     setOtpError("");
     try {
-      const token = localStorage.getItem("flowstudy_token");
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/request-delete`, {
-        method: "POST", headers: { "Authorization": `Bearer ${token}` }
+      const response = await apiFetch("/api/v1/users/me/request-delete", {
+        method: "POST"
       });
       if (!response.ok) throw new Error("Failed to request OTP");
       setIsDeleteAccountOpen(false); setOtpPurpose("delete"); setIsOtpModalOpen(true);
@@ -570,35 +594,42 @@ function DashboardContent() {
   const handleVerifyAction = async (e: React.FormEvent) => {
     e.preventDefault();
     setOtpError("");
-    const token = localStorage.getItem("flowstudy_token") || "";
-
     try {
       if (otpPurpose === "edit") {
-        const profileResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, {
-          method: "PATCH", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        const profileResponse = await apiFetch("/api/v1/users/me", {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: editName, email: editEmail, code: verificationCode })
         });
+        const profileData = await profileResponse.json().catch(() => null);
         if (!profileResponse.ok) {
-          const errorData = await profileResponse.json().catch(() => null);
-          const detailText = Array.isArray(errorData?.detail) ? errorData.detail.map((item: { msg: string }) => item.msg).join(" ") : errorData?.detail || "Profile update failed";
+          const detailText = Array.isArray(profileData?.detail) ? profileData.detail.map((item: { msg: string }) => item.msg).join(" ") : profileData?.detail || "Profile update failed";
           if (String(detailText).toLowerCase().includes("email")) setEmptyFields(["email"]);
           throw new Error(detailText);
         }
 
-        await saveNonSensitiveData(token);
+        if (profileData?.reauthentication_required === true) {
+          setIsOtpModalOpen(false);
+          setVerificationCode("");
+          setOtpPurpose(null);
+          showToast("Email updated. Please sign in again.", "success");
+          await logout("/login?accountChanged=true");
+          return;
+        }
+
+        await saveNonSensitiveData();
         hasFetched.current = false;
         showToast("Profile updated successfully", "success");
         setDashboardData(prev => prev ? { ...prev, university_name: editUniversity.trim(), user_name: editName.trim(), user_email: editEmail.trim() } : prev);
         setUser(prev => prev ? { ...prev, course: editCourse.trim() } : prev);
       }
       else if (otpPurpose === "delete") {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`, {
-          method: "DELETE", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        const response = await apiFetch("/api/v1/users/me", {
+          method: "DELETE", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ code: verificationCode })
         });
         if (!response.ok) throw new Error("Invalid OTP code");
         showToast("Account deleted successfully", "success");
-        localStorage.clear(); router.push("/login"); return;
+        await logout("/login"); return;
       }
       setIsOtpModalOpen(false); setVerificationCode(""); setOtpPurpose(null);
     } catch (error) {
@@ -616,16 +647,15 @@ function DashboardContent() {
     setIsSavingSettings(true);
     setSaveSuccess(false);
     try {
-      const token = localStorage.getItem("flowstudy_token");
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings/ics-links`, {
-        method: "PATCH", headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      const response = await apiFetch("/api/v1/users/settings/ics-links", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ canvas_ics_url: canvasUrl !== "" ? canvasUrl : null, timetable_ics_url: timetableUrl !== "" ? timetableUrl : null })
       });
       if (!response.ok) throw new Error("Failed to save links");
       setSaveSuccess(true);
       showToast("Sync links saved successfully", "success");
       setDashboardData((prev) => ({ ...prev, canvas_linked: canvasUrl !== "" ? true : prev?.canvas_linked, timetable_linked: timetableUrl !== "" ? true : prev?.timetable_linked }));
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/`, { headers: { "Authorization": `Bearer ${token}` } }).then(res => res.json()).then(data => setDashboardData(data));
+      apiFetch("/api/v1/dashboard/").then(res => res.json()).then(data => setDashboardData(data));
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to save links", "error");
@@ -650,7 +680,7 @@ function DashboardContent() {
 
   if (isAuthChecking || !user || loading) {
     return (
-      <div className="h-screen overflow-hidden bg-theme-main text-theme-text font-sans flex items-center justify-center relative transition-colors duration-500">
+      <div className="min-h-dvh overflow-x-hidden bg-theme-main text-theme-text font-sans flex items-center justify-center relative transition-colors duration-500" role="status" aria-live="polite">
         <div className="theme-effect-bg"></div>
         <div className="flex flex-col items-center justify-center space-y-5 text-center z-10">
           <div className="relative flex items-center justify-center">
@@ -670,7 +700,7 @@ function DashboardContent() {
   const upcomingDeadlines = dashboardData?.upcoming_deadlines ?? [];
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-20 lg:pb-20" onScroll={handleScroll}>
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main text-theme-text font-sans flex flex-col justify-start relative transition-colors duration-500 pb-20 lg:pb-20">
       <div className="theme-effect-bg"></div>
 
       <Navbar
@@ -688,14 +718,14 @@ function DashboardContent() {
           </div>
 
           <div className="flex items-center gap-4">
-            <button onClick={() => setIsSettingsOpen(true)} className={`hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ${isSynced ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}>
+            <button type="button" onClick={() => setIsSettingsOpen(true)} className={`hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl glass-panel shadow-sm transition-all hover:brightness-110 active:scale-95 ${isSynced ? 'text-green-500 !border-green-500/30' : 'text-amber-500 !border-amber-500/30'}`}>
               <span className="relative flex h-2 w-2">
                 {!isSynced && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>}
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${isSynced ? 'bg-green-500' : 'bg-amber-500'}`}></span>
               </span>
               {isSynced ? 'Feeds Synced' : 'Sync Required'}
             </button>
-            <button onClick={() => setShowArenaSetup(true)} className="px-4 py-2 bg-theme-primary text-[var(--btn-text)] text-sm font-bold rounded-theme shadow-xp-glow hover:opacity-90 active:scale-95 transition-all">
+            <button type="button" onClick={() => setShowArenaSetup(true)} className="px-4 py-2 bg-theme-primary text-[var(--btn-text)] text-sm font-bold rounded-theme shadow-xp-glow hover:opacity-90 active:scale-95 transition-all">
               Enter Arena
             </button>
           </div>
@@ -706,7 +736,7 @@ function DashboardContent() {
                 <div className="flex items-center justify-center w-6 h-6 rounded-theme bg-theme-primary/20 border border-theme-primary/50">
                   <span className="text-xs font-bold text-theme-primary">{userLevel}</span>
                 </div>
-                <button onClick={() => setShowRankModal(true)} className="text-xs font-bold text-theme-muted hover:text-theme-text hover:underline decoration-theme-primary underline-offset-4 transition-all">
+                <button type="button" onClick={() => setShowRankModal(true)} className="text-xs font-bold text-theme-muted hover:text-theme-text hover:underline decoration-theme-primary underline-offset-4 transition-all">
                   {rankTitle}
                 </button>
               </div>
@@ -729,7 +759,9 @@ function DashboardContent() {
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-bold text-theme-text">FlowMind</h2>
               <button
+                type="button"
                 onClick={handleClearChat}
+                aria-label="Clear chat history"
                 className="p-1.5 glass-panel hover:bg-red-500/20 text-theme-muted hover:text-red-500 hover:border-red-500/50 transition-all !rounded-lg active:scale-95"
                 title="Clear Chat History"
               >
@@ -747,11 +779,11 @@ function DashboardContent() {
 
               <div className="flex items-center gap-2">
                 <div ref={dropdownRef} className="relative">
-                  <button onClick={(e) => { e.stopPropagation(); setIsAccountMenuOpen(!isAccountMenuOpen); }} className="p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setIsAccountMenuOpen(!isAccountMenuOpen); }} aria-label={isAccountMenuOpen ? "Close account menu" : "Open account menu"} aria-expanded={isAccountMenuOpen} aria-controls="account-menu" className="p-2 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text active:scale-95 !rounded-full">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                   </button>
                   {isAccountMenuOpen && (
-                    <div className="absolute right-0 mt-3 w-72 glass-panel z-50 overflow-hidden flex flex-col animate-fade-in-up">
+                    <div id="account-menu" className="absolute right-0 mt-3 w-72 glass-panel z-50 overflow-hidden flex flex-col animate-fade-in-up">
                       <div className="p-5 border-b border-theme-border bg-black/10">
                         <h4 className="text-sm font-bold text-theme-text truncate">{dashboardData?.user_name || "Student"}</h4>
                         <p className="text-xs text-theme-muted truncate mt-0.5">{dashboardData?.user_email || "student@university.ac.uk"}</p>
@@ -778,9 +810,9 @@ function DashboardContent() {
                         </div>
                       </div>
                       <div className="p-2 flex flex-col gap-1">
-                        <button onClick={openProfileEditor} className="w-full text-left px-4 py-2.5 text-sm font-semibold text-theme-muted hover:text-theme-text hover:bg-black/20 rounded-xl transition-colors">Edit Profile</button>
+                        <button type="button" onClick={openProfileEditor} className="w-full text-left px-4 py-2.5 text-sm font-semibold text-theme-muted hover:text-theme-text hover:bg-black/20 rounded-xl transition-colors">Edit Profile</button>
                         <div className="h-px bg-theme-border my-1 mx-2"></div>
-                        <button onClick={() => { setIsDeleteAccountOpen(true); setIsAccountMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors">Delete Account</button>
+                        <button type="button" onClick={() => { setIsDeleteAccountOpen(true); setIsAccountMenuOpen(false); }} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors">Delete Account</button>
                       </div>
                     </div>
                   )}
@@ -813,6 +845,7 @@ function DashboardContent() {
             <div className="relative flex items-center max-w-4xl mx-auto">
               <textarea
                 ref={textareaRef}
+                aria-label="Message FlowMind"
                 rows={1}
                 value={chatInput}
                 disabled={isChatLoading || aiStatus === "overloaded" || !isSynced}
@@ -822,7 +855,9 @@ function DashboardContent() {
                 className="w-full bg-black/40 border border-theme-border rounded-2xl pl-5 pr-14 py-4 text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner resize-none max-h-32 overflow-y-auto custom-scrollbar disabled:opacity-50"
               />
               <button
+                type="button"
                 onClick={handleSendMessage}
+                aria-label="Send message to FlowMind"
                 disabled={isChatLoading || !chatInput.trim() || aiStatus === "overloaded" || !isSynced}
                 className="absolute right-3 top-1/2 -translate-y-1/2 bg-theme-primary text-[var(--btn-text)] p-2.5 rounded-xl shadow-xp-glow transition-all hover:opacity-90 disabled:opacity-50 disabled:grayscale active:scale-95"
               >
@@ -982,7 +1017,7 @@ function DashboardContent() {
                             </span>
                           </div>
                         </div>
-                        <button onClick={() => handleMarkAsDone(assignment.id)} className="opacity-0 group-hover:opacity-100 transition-all duration-300 glass-panel hover:brightness-110 text-theme-muted hover:text-green-500 !border-theme-border hover:!border-green-500/40 p-2.5 !rounded-xl shadow-lg z-10 active:scale-95" title="Mark as done">
+                        <button type="button" onClick={() => handleMarkAsDone(assignment.id)} aria-label={`Mark ${assignment.title} as done`} className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all duration-300 glass-panel hover:brightness-110 text-theme-muted hover:text-green-500 !border-theme-border hover:!border-green-500/40 p-2.5 !rounded-xl shadow-lg z-10 active:scale-95" title="Mark as done">
                           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
                         </button>
                       </li>
@@ -1021,10 +1056,12 @@ function DashboardContent() {
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 11a8.1 8.1 0 0 0-14.7-4.7L3 8m0 0V3m0 5h5m-4 5a8.1 8.1 0 0 0 14.7 4.7L21 16m0 0v5m0-5h-5" /></svg>
               </button>
               <button
+                type="button"
                 onClick={() => {
                   trackEvent("flowsound_toggled", { is_playing: !isAudioPlaying });
                   toggleAudio();
                 }}
+                aria-label={isAudioPlaying ? "Pause FlowSound" : "Play FlowSound"}
                 className="w-10 h-10 shrink-0 rounded-full bg-theme-primary text-[var(--btn-text)] flex items-center justify-center shadow-xp-glow hover:opacity-90 active:scale-95 transition-all"
               >
                 {isAudioPlaying ? (
@@ -1080,23 +1117,27 @@ function DashboardContent() {
       />
 
       {isEditProfileOpen && (
-        <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-all duration-300 ${emptyFields.length > 0 ? 'bg-red-950/20' : ''}`} onClick={() => setIsEditProfileOpen(false)}>
-          <div className="glass-panel p-8 max-w-sm w-full relative animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-xl font-bold text-theme-text mb-6">Edit Profile</h3>
+        <AccessibleDialog
+          labelledBy="edit-profile-title"
+          onClose={() => setIsEditProfileOpen(false)}
+          overlayClassName={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-all duration-300 ${emptyFields.length > 0 ? 'bg-red-950/20' : ''}`}
+          className="glass-panel p-8 max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto custom-scrollbar relative animate-fade-in-up"
+        >
+            <h2 id="edit-profile-title" className="text-xl font-bold text-theme-text mb-6">Edit Profile</h2>
             <div className="space-y-4 mb-8">
               <div>
-                <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("name") ? "text-red-500" : "text-theme-muted"}`}>Full Name</label>
-                <input type="text" value={editName} readOnly title="Name is parsed from your account and cannot be changed here." className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text opacity-80 cursor-not-allowed shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake" : "border-theme-border"}`} />
+                <label htmlFor="profile-name" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("name") ? "text-red-500" : "text-theme-muted"}`}>Full Name</label>
+                <input id="profile-name" name="name" type="text" autoComplete="name" required value={editName} maxLength={100} aria-invalid={emptyFields.includes("name")} onChange={(e) => { setEditName(e.target.value); if (emptyFields.includes("name")) setEmptyFields(prev => prev.filter(f => f !== "name")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("name") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
               </div>
               <div>
-                <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${isEmailErrorState ? "text-red-500" : "text-theme-muted"}`}>Email Address</label>
-                <input type="email" value={editEmail} readOnly title="Email is parsed from your account and cannot be changed here." className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text opacity-80 cursor-not-allowed shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake" : "border-theme-border"}`} />
-                {isEmailErrorState && <p className="mt-2 text-xs text-red-500 font-medium">Use an email ending in .ac.uk.</p>}
+                <label htmlFor="profile-email" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${isEmailErrorState ? "text-red-500" : "text-theme-muted"}`}>Email Address</label>
+                <input id="profile-email" name="email" type="email" autoComplete="email" required value={editEmail} maxLength={254} aria-invalid={isEmailErrorState} aria-describedby={isEmailErrorState ? "profile-email-error" : undefined} onChange={(e) => { setEditEmail(e.target.value); if (emptyFields.includes("email")) setEmptyFields(prev => prev.filter(f => f !== "email")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${isEmailErrorState ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} />
+                {isEmailErrorState && <p id="profile-email-error" role="alert" className="mt-2 text-xs text-red-500 font-medium">Use a supported university email address.</p>}
               </div>
               <div>
-                <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("university") ? "text-red-500" : "text-theme-muted"}`}>University</label>
+                <label htmlFor="profile-university" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("university") ? "text-red-500" : "text-theme-muted"}`}>University</label>
                 <div className="relative">
-                  <select value={editUniversity} onChange={(e) => { setEditUniversity(e.target.value); if (emptyFields.includes("university")) setEmptyFields(prev => prev.filter(f => f !== "university")); }} className={`w-full appearance-none bg-black/40 border rounded-xl px-4 py-3.5 pr-11 text-sm text-theme-text shadow-inner focus:outline-none transition-all cursor-pointer ${emptyFields.includes("university") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary hover:border-theme-primary/50"}`}>
+                  <select id="profile-university" name="university" value={editUniversity} aria-invalid={emptyFields.includes("university")} onChange={(e) => { setEditUniversity(e.target.value); if (emptyFields.includes("university")) setEmptyFields(prev => prev.filter(f => f !== "university")); }} className={`w-full appearance-none bg-black/40 border rounded-xl px-4 py-3.5 pr-11 text-sm text-theme-text shadow-inner focus:outline-none transition-all cursor-pointer ${emptyFields.includes("university") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary hover:border-theme-primary/50"}`}>
                     <option value="" disabled className="bg-theme-panel text-theme-muted">Select your university</option>
                     {universities.map((uni) => <option key={uni.id || uni.name} value={uni.name} className="bg-theme-panel text-theme-text">{uni.name}</option>)}
                   </select>
@@ -1104,68 +1145,84 @@ function DashboardContent() {
                 </div>
               </div>
               <div>
-                <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("course") ? "text-red-500" : "text-theme-muted"}`}>Program / Course</label>
-                <input type="text" value={editCourse} onChange={(e) => { setEditCourse(e.target.value); if (emptyFields.includes("course")) setEmptyFields(prev => prev.filter(f => f !== "course")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("course") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} placeholder="e.g. BSc Computer Science" />
+                <label htmlFor="profile-course" className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${emptyFields.includes("course") ? "text-red-500" : "text-theme-muted"}`}>Program / Course</label>
+                <input id="profile-course" name="course" type="text" autoComplete="organization-title" maxLength={150} value={editCourse} aria-invalid={emptyFields.includes("course")} onChange={(e) => { setEditCourse(e.target.value); if (emptyFields.includes("course")) setEmptyFields(prev => prev.filter(f => f !== "course")); }} className={`w-full bg-black/40 border rounded-xl px-4 py-3 text-sm text-theme-text focus:outline-none transition-all shadow-inner ${emptyFields.includes("course") ? "!border-red-500 !bg-red-500/5 animate-shake focus:!ring-red-500 focus:!ring-1" : "border-theme-border focus:border-theme-primary"}`} placeholder="e.g. BSc Computer Science" />
               </div>
             </div>
             <div className="flex justify-end gap-3">
-              <button onClick={() => setIsEditProfileOpen(false)} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
-              <button onClick={handleUpdateProfileRequest} disabled={isUpdatingAccount || !hasProfileChanges} className={`px-4 py-2 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 ${hasProfileChanges && !isUpdatingAccount ? "bg-theme-primary hover:opacity-90 text-[var(--btn-text)] shadow-xp-glow" : "glass-panel opacity-70 shadow-none cursor-not-allowed text-theme-muted"}`}>{isUpdatingAccount ? "Saving..." : "Save Changes"}</button>
+              <button type="button" onClick={() => setIsEditProfileOpen(false)} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
+              <button type="button" onClick={handleUpdateProfileRequest} disabled={isUpdatingAccount || !hasProfileChanges} className={`px-4 py-2 text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 ${hasProfileChanges && !isUpdatingAccount ? "bg-theme-primary hover:opacity-90 text-[var(--btn-text)] shadow-xp-glow" : "glass-panel opacity-70 shadow-none cursor-not-allowed text-theme-muted"}`}>{isUpdatingAccount ? "Saving..." : "Save Changes"}</button>
             </div>
-          </div>
-        </div>
+        </AccessibleDialog>
       )}
 
       {isDeleteAccountOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity" onClick={() => setIsDeleteAccountOpen(false)}>
-          <div className="glass-panel !border-red-500/30 p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
+        <AccessibleDialog
+          labelledBy="delete-account-title"
+          describedBy="delete-account-description"
+          onClose={() => setIsDeleteAccountOpen(false)}
+          overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity"
+          className="glass-panel !border-red-500/30 p-8 max-w-md w-full relative overflow-hidden animate-fade-in-up"
+        >
             <div className="absolute top-0 left-0 w-full h-1 bg-red-500"></div>
-            <h3 className="text-2xl font-bold text-theme-text mb-2">Delete Account</h3>
-            <p className="text-sm text-theme-muted mb-6 leading-relaxed">Are you absolutely sure? This action cannot be undone. This will permanently delete your account, wipe your calendar integrations, and erase all AI conversation history.</p>
+            <h2 id="delete-account-title" className="text-2xl font-bold text-theme-text mb-2">Delete Account</h2>
+            <p id="delete-account-description" className="text-sm text-theme-muted mb-6 leading-relaxed">Are you absolutely sure? This action cannot be undone. This will permanently delete your account, wipe your calendar integrations, and erase all AI conversation history.</p>
             <div className="flex justify-end gap-3 mt-8">
-              <button onClick={() => setIsDeleteAccountOpen(false)} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
-              <button onClick={handleDeleteAccountRequest} className="px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white text-sm font-bold rounded-xl shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all active:scale-95">Yes, delete everything</button>
+              <button type="button" onClick={() => setIsDeleteAccountOpen(false)} className="px-5 py-2.5 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
+              <button type="button" onClick={handleDeleteAccountRequest} className="px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white text-sm font-bold rounded-xl shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all active:scale-95">Yes, delete everything</button>
             </div>
-          </div>
-        </div>
+        </AccessibleDialog>
       )}
 
       {isOtpModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity" onClick={() => { setIsOtpModalOpen(false); setVerificationCode(""); }}>
-          <div className="glass-panel p-8 max-w-sm w-full relative animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-xl font-bold text-theme-text mb-2">Security Check</h3>
-            <p className="text-sm text-theme-muted mb-6">{otpPurpose === "edit" ? "Enter the 6-digit code sent to verify these profile changes." : "Enter the 6-digit code sent to your email to confirm deletion."}</p>
-            {otpError && <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm text-center">{otpError}</div>}
+        <AccessibleDialog
+          labelledBy="security-check-title"
+          describedBy="security-check-description"
+          onClose={() => { setIsOtpModalOpen(false); setVerificationCode(""); }}
+          overlayClassName="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity"
+          className="glass-panel p-8 max-w-sm w-full relative animate-fade-in-up"
+        >
+            <h2 id="security-check-title" className="text-xl font-bold text-theme-text mb-2">Security Check</h2>
+            <p id="security-check-description" className="text-sm text-theme-muted mb-6">{otpPurpose === "edit" ? "Enter the 6-digit code sent to verify these profile changes." : "Enter the 6-digit code sent to your email to confirm deletion."}</p>
+            {otpError && <div id="account-verification-error" role="alert" className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm text-center">{otpError}</div>}
             <form onSubmit={handleVerifyAction}>
-              <input type="text" required maxLength={6} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))} className="w-full bg-black/40 border border-theme-border rounded-xl px-4 py-4 mb-6 text-2xl tracking-[0.5em] text-center text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all font-mono placeholder-gray-700 shadow-inner" placeholder="000000" />
+              <label htmlFor="account-verification-code" className="sr-only">Verification code</label>
+              <input id="account-verification-code" name="verification-code" type="text" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required maxLength={6} value={verificationCode} aria-invalid={Boolean(otpError)} aria-describedby={otpError ? "account-verification-error" : undefined} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))} className="w-full bg-black/40 border border-theme-border rounded-xl px-4 py-4 mb-6 text-2xl tracking-[0.5em] text-center text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all font-mono placeholder-gray-700 shadow-inner" placeholder="000000" />
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => { setIsOtpModalOpen(false); setVerificationCode(""); }} className="px-4 py-2 rounded-xl text-sm font-medium text-theme-muted hover:bg-black/20 transition-colors">Cancel</button>
                 <button type="submit" disabled={verificationCode.length !== 6} className="px-4 py-2 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 active:scale-95">Verify & Confirm</button>
               </div>
             </form>
-          </div>
-        </div>
+        </AccessibleDialog>
       )}
 
       {showArenaSetup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4" onClick={() => setShowArenaSetup(false)}>
-          <div className="glass-panel p-8 w-full max-w-md animate-fade-in-up overflow-visible" onClick={e => e.stopPropagation()}>
+        <AccessibleDialog
+          labelledBy="arena-setup-title"
+          onClose={() => setShowArenaSetup(false)}
+          overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
+          className="glass-panel p-8 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto custom-scrollbar animate-fade-in-up"
+        >
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-theme-text tracking-wide">Configure Challenge</h2>
-              <button onClick={() => setShowArenaSetup(false)} className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
+              <h2 id="arena-setup-title" className="text-xl font-bold text-theme-text tracking-wide">Configure Challenge</h2>
+              <button type="button" onClick={() => setShowArenaSetup(false)} aria-label="Close challenge setup" className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
             </div>
             <div className="space-y-4">
 
               <div>
-                <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Review Mode</label>
-                <div className="flex gap-2 p-1 glass-panel !bg-black/20 !border-theme-border/50 rounded-xl mb-4">
+                <span id="review-mode-label" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Review Mode</span>
+                <div role="group" aria-labelledby="review-mode-label" className="flex gap-2 p-1 glass-panel !bg-black/20 !border-theme-border/50 rounded-xl mb-4">
                   <button
+                    type="button"
+                    aria-pressed={arenaConfig.topics === "adaptive"}
                     onClick={() => setArenaConfig(prev => ({ ...prev, topics: "adaptive" }))}
                     className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics === "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
                   >
                     Adaptive
                   </button>
                   <button
+                    type="button"
+                    aria-pressed={arenaConfig.topics !== "adaptive"}
                     onClick={() => setArenaConfig(prev => ({ ...prev, topics: prev.topics === "adaptive" ? "" : prev.topics }))}
                     className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${arenaConfig.topics !== "adaptive" ? "bg-theme-primary text-[var(--btn-text)] shadow-sm" : "text-theme-muted hover:text-theme-text"}`}
                   >
@@ -1175,26 +1232,30 @@ function DashboardContent() {
               </div>
 
               <div>
-                <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Module / Subject</label>
+                <label htmlFor="arena-module" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Module / Subject</label>
                 {availableModules.length > 0 && !arenaConfig.isCustomModule ? (
-                  <select value={arenaConfig.module} onChange={(e) => { if (e.target.value === "custom") { setArenaConfig({ ...arenaConfig, module: "", isCustomModule: true }); } else { setArenaConfig({ ...arenaConfig, module: e.target.value }); } }} className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner appearance-none cursor-pointer">
+                  <select id="arena-module" name="module" value={arenaConfig.module} onChange={(e) => { if (e.target.value === "custom") { setArenaConfig({ ...arenaConfig, module: "", isCustomModule: true }); } else { setArenaConfig({ ...arenaConfig, module: e.target.value }); } }} className="w-full bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner appearance-none cursor-pointer">
                     <option value="" disabled className="bg-theme-main text-theme-muted">Select an active module</option>
                     {availableModules.map(m => <option key={m} value={m} className="bg-theme-main text-theme-text">{m}</option>)}
                     <option value="custom" className="bg-theme-main text-theme-primary font-bold">Create Custom Module...</option>
                   </select>
                 ) : (
                   <div className="relative">
-                    <input type="text" placeholder="Enter the broad module name..." className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500" value={arenaConfig.module} onChange={(e) => setArenaConfig({ ...arenaConfig, module: e.target.value })} />
-                    {availableModules.length > 0 && <button onClick={() => setArenaConfig({ ...arenaConfig, module: "", isCustomModule: false })} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-theme-muted hover:text-theme-primary">Back to List</button>}
+                    <input id="arena-module" name="module" type="text" autoComplete="off" maxLength={120} placeholder="Enter the broad module name..." className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500" value={arenaConfig.module} onChange={(e) => setArenaConfig({ ...arenaConfig, module: e.target.value })} />
+                    {availableModules.length > 0 && <button type="button" onClick={() => setArenaConfig({ ...arenaConfig, module: "", isCustomModule: false })} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-theme-muted hover:text-theme-primary">Back to List</button>}
                   </div>
                 )}
               </div>
 
               {arenaConfig.topics !== "adaptive" && (
                 <div className="relative animate-fade-in-up">
-                  <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
+                  <label htmlFor="arena-topics" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Specific Topics</label>
                   <input
+                    id="arena-topics"
+                    name="topics"
                     type="text"
+                    autoComplete="off"
+                    maxLength={500}
                     placeholder="List key concepts to focus the AI..."
                     className="w-full bg-black/20 border border-theme-border rounded-xl p-3.5 text-theme-text focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner placeholder-gray-500"
                     value={arenaConfig.topics}
@@ -1227,14 +1288,15 @@ function DashboardContent() {
               )}
 
               <div>
-                <label className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Difficulty</label>
-                <div className="flex gap-2">
-                  {["easy", "medium", "hard"].map((diff) => <button key={diff} onClick={() => setArenaConfig({ ...arenaConfig, diff })} className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider border transition-colors active:scale-95 ${arenaConfig.diff === diff ? 'bg-theme-primary/20 border-theme-primary text-theme-primary' : 'bg-black/20 border-theme-border text-theme-muted hover:border-theme-primary/50'}`}>{diff}</button>)}
+                <span id="arena-difficulty-label" className="block text-xs text-theme-muted uppercase tracking-wider mb-2">Difficulty</span>
+                <div role="group" aria-labelledby="arena-difficulty-label" className="flex gap-2">
+                  {["easy", "medium", "hard"].map((diff) => <button type="button" aria-pressed={arenaConfig.diff === diff} key={diff} onClick={() => setArenaConfig({ ...arenaConfig, diff })} className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider border transition-colors active:scale-95 ${arenaConfig.diff === diff ? 'bg-theme-primary/20 border-theme-primary text-theme-primary' : 'bg-black/20 border-theme-border text-theme-muted hover:border-theme-primary/50'}`}>{diff}</button>)}
                 </div>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 trackEvent("arena_setup_completed", {
                   module: arenaConfig.module,
@@ -1252,16 +1314,19 @@ function DashboardContent() {
               )}
               Initialize Engine
             </button>
-          </div>
-        </div>
+        </AccessibleDialog>
       )}
 
       {showRankModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4" onClick={() => setShowRankModal(false)}>
-          <div className="glass-panel p-8 w-full max-w-sm animate-fade-in-up" onClick={e => e.stopPropagation()}>
+        <AccessibleDialog
+          labelledBy="rank-dialog-title"
+          onClose={() => setShowRankModal(false)}
+          overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
+          className="glass-panel p-8 w-full max-w-sm animate-fade-in-up"
+        >
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-theme-text tracking-wide">Progression Ladder</h2>
-              <button onClick={() => setShowRankModal(false)} className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
+              <h2 id="rank-dialog-title" className="text-xl font-bold text-theme-text tracking-wide">Progression Ladder</h2>
+              <button type="button" onClick={() => setShowRankModal(false)} aria-label="Close progression ladder" className="text-theme-muted hover:text-theme-text transition-colors text-xl">✕</button>
             </div>
             <div className="space-y-3">
               {[
@@ -1283,8 +1348,7 @@ function DashboardContent() {
                 );
               })}
             </div>
-          </div>
-        </div>
+        </AccessibleDialog>
       )}
     </div>
   );
@@ -1293,7 +1357,7 @@ function DashboardContent() {
 export default function Dashboard() {
   return (
     <Suspense fallback={
-      <div className="h-screen overflow-hidden bg-theme-main text-theme-text font-sans flex items-center justify-center relative transition-colors duration-500">
+      <div className="min-h-dvh overflow-x-hidden bg-theme-main text-theme-text font-sans flex items-center justify-center relative transition-colors duration-500" role="status" aria-live="polite">
         <div className="theme-effect-bg"></div>
         <div className="flex flex-col items-center justify-center space-y-5 text-center z-10">
           <div className="relative flex items-center justify-center">

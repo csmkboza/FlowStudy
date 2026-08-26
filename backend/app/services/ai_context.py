@@ -1,5 +1,6 @@
 from app.schemas.dashboard import DashboardResponse
 
+
 def build_triage_prompt(dashboard_data: DashboardResponse) -> str:
     if not dashboard_data.upcoming_deadlines:
         assignments_text = "No upcoming deadlines."
@@ -13,7 +14,9 @@ def build_triage_prompt(dashboard_data: DashboardResponse) -> str:
         calendar_text = "No upcoming classes or events."
     else:
         calendar_text = "\n".join(
-            f"- {event.get('subject', 'Busy')}: {event.get('start', {}).get('dateTime', '')} to {event.get('end', {}).get('dateTime', '')} at {event.get('location', {}).get('displayName', 'Unknown')}"
+            f"- {event.title}: {event.start_time.isoformat()} to "
+            f"{event.end_time.isoformat() if event.end_time else 'unspecified'} "
+            f"at {event.location or 'Unknown'}"
             for event in dashboard_data.calendar_events
         )
 

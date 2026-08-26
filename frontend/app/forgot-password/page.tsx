@@ -87,7 +87,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen overflow-y-auto custom-scrollbar bg-theme-main flex flex-col items-center justify-center p-6 relative overflow-hidden transition-colors duration-500">
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main flex flex-col items-center justify-center p-6 pt-24 sm:pt-6 relative transition-colors duration-500">
       
       {/* Dynamic Ambient Background Layer */}
       <div className="theme-effect-bg"></div>
@@ -127,14 +127,14 @@ export default function ForgotPasswordPage() {
         {/* Alerts */}
         <div className="space-y-4 mb-6">
           {error && (
-            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
+            <div role="alert" aria-live="polite" className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
               <svg className="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
               {error}
             </div>
           )}
 
           {successMsg && (
-            <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/30 text-green-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
+            <div role="status" aria-live="polite" className="p-4 rounded-xl bg-green-500/10 border border-green-500/30 text-green-500 text-sm font-medium flex items-start gap-3 animate-fade-in-up">
               <svg className="w-5 h-5 text-green-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
               {successMsg}
             </div>
@@ -145,14 +145,18 @@ export default function ForgotPasswordPage() {
         {step === 1 ? (
           <form onSubmit={handleRequestOtp} className="flex flex-col gap-6 animate-fade-in-up">
             <div>
-              <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Email Address</label>
+              <label htmlFor="recovery-email" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Email Address</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <svg className="h-5 w-5 text-theme-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                 </div>
                 <input
                   type="email"
+                  id="recovery-email"
+                  name="email"
+                  autoComplete="email"
                   required
+                  maxLength={254}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-black/20 border border-theme-border text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner"
@@ -177,9 +181,14 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={handleResetPassword} className="flex flex-col gap-6 animate-fade-in-up">
             <div>
-              <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">6-Digit Code</label>
+              <label htmlFor="reset-code" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">6-Digit Code</label>
               <input
                 type="text"
+                id="reset-code"
+                name="code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
                 required
                 maxLength={6}
                 value={otp}
@@ -190,25 +199,30 @@ export default function ForgotPasswordPage() {
             </div>
             
             <div>
-              <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">New Password</label>
+              <label htmlFor="new-password" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">New Password</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <svg className="h-5 w-5 text-theme-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>
                 </div>
                 <input
                   type={showPassword ? "text" : "password"}
+                  id="new-password"
+                  name="new-password"
+                  autoComplete="new-password"
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="w-full pl-11 pr-12 py-3.5 rounded-xl bg-black/20 border border-theme-border text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner"
                   placeholder="••••••••"
-                  minLength={8}
+                  minLength={12}
+                  maxLength={72}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                   className="absolute inset-y-0 right-0 pr-4 flex items-center text-theme-muted hover:text-theme-text transition-colors"
-                  tabIndex={-1}
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" /></svg>

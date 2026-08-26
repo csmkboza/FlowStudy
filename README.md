@@ -20,7 +20,7 @@ The repository is built on a resilient, decoupled architecture designed for edge
 ```text
 flowstudy.co.uk (Next.js Edge / Vercel)
                     |
-                    | Secure HTTPS API Calls (JWT)
+                    | HTTPS + HttpOnly cookie sessions
                     v
 api.flowstudy.co.uk (FastAPI / Railway)
           |                 |                 |
@@ -36,7 +36,7 @@ api.flowstudy.co.uk (FastAPI / Railway)
 
 ### Backend
 
-- `backend/app/main.py` creates the FastAPI application, database tables, CORS policy, and `/api/v1` router.
+- `backend/app/main.py` creates the FastAPI application, trusted-origin/CORS policy, and `/api/v1` router; Alembic owns the database schema.
 - `backend/app/api/v1/endpoints/` contains authentication, user, dashboard, assignment, and challenge routes.
 - `backend/app/services/ics_parser.py` fetches and normalizes ICS feeds for assignments and timetable events.
 - `backend/app/services/ai_service.py` calls Gemini for daily briefings, chat responses, and arena questions.
@@ -44,12 +44,13 @@ api.flowstudy.co.uk (FastAPI / Railway)
 
 ## Main API surface
 
-All protected routes use an `Authorization` header containing the issued JWT.
+Protected routes use short-lived HttpOnly access cookies bound to revocable,
+rotating database sessions. The frontend never reads authentication secrets.
 
 | Area | Routes |
 | --- | --- |
-| Authentication | `POST /api/v1/auth/login`, `/register`, `/verify-registration`, `/forgot-password`, `/reset-password` |
-| User profile | `GET /api/v1/users/me`, `GET /api/v1/users/universities`, profile, university, theme/course, ICS-link, XP endpoints |
+| Authentication | `POST /api/v1/auth/login`, `/refresh`, `/logout`, `/register`, `/verify-registration`, `/forgot-password`, `/reset-password`; `GET /session` |
+| User profile | `GET /api/v1/users/me`, `GET /api/v1/users/universities`, profile, university, theme/course, and ICS-link endpoints |
 | Dashboard | `GET /api/v1/dashboard/`, `/dashboard`, `/dashboard/assignments/live`, `/dashboard/timetable/live` |
 | Assistant | `POST /api/v1/dashboard/chat/`, `GET /api/v1/dashboard/chat/history` |
 | Assignments | CRUD under `/api/v1/assignments/`, plus `/api/v1/assignments/sync-canvas` |
@@ -73,7 +74,7 @@ uv sync
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Set the backend environment values before starting it. At minimum, configure the database connection, `GEMINI_API_KEY`, JWT secret, and email settings. Do not commit `.env` files or credentials.
+Set the backend environment values before starting it. At minimum, configure the database connection, `GEMINI_API_KEY`, a 32-byte-or-longer `SECRET_KEY`, and email settings. Set `COOKIE_SECURE=false` only for local HTTP development; production defaults to Secure cookies. Do not commit `.env` files or credentials.
 
 ### Frontend
 
@@ -89,14 +90,25 @@ Open [http://localhost:3000](http://localhost:3000). The production commands are
 
 - Dashboard, assignment, and timetable pages use local storage for a fast cached first render, then request fresh data from the API.
 - The dashboard uses session storage to avoid repeatedly requesting the daily AI briefing in the same browser session.
-- The Challenge Arena limits the browser to three arena runs per day and the chat endpoint is limited to ten requests per minute by the backend.
+- The backend enforces three Arena attempts per UTC day, validates answers, and awards XP once per completed attempt.
 - ICS feeds are fetched on demand and are not a replacement for the university's source system.
 
 ## Security and production readiness
 
-- Passwords are hashed with bcrypt and login returns a JWT bearer token.
+- Passwords are hashed with bcrypt. Login sets host-only Secure, HttpOnly,
+  SameSite cookies; the 15-minute access token is bound to a revocable database
+  session and the seven-day refresh token rotates on use.
+- Cookie-authenticated writes reject untrusted browser origins, and password
+  reset revokes every active session for the account.
 - Registration, password reset, profile changes, and account deletion use six-digit email OTPs where applicable.
 - User-owned records are filtered by the authenticated user on backend queries.
+- The frontend enforces a source-restricted Content Security Policy plus HSTS,
+  clickjacking, MIME-sniffing, referrer, and browser-feature controls. The API
+  applies a JSON-only CSP and prevents authenticated responses from being
+  cached.
+- `https://flowstudy.co.uk` is the canonical origin. The `www` host redirects
+  permanently to the apex, public pages have route-specific social metadata,
+  and account/private routes are marked `noindex`.
 - In production, secrets are injected via Vercel and Railway environment variables. CORS is strictly restricted to the `flowstudy.co.uk` origin, and the API is served securely over HTTPS via the `api.flowstudy.co.uk` subdomain.
 
 ## Project status

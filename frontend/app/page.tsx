@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from "react";
 import dynamic from "next/dynamic";
 import Navbar from "../components/Navbar";
 import { trackEvent } from "../lib/telemetry";
+import { useAuth } from "../lib/AuthContext";
 
 const FeatureGrid = dynamic(() => import('../components/FeatureGrid'), {
   ssr: true,
@@ -14,8 +15,8 @@ const FeatureGrid = dynamic(() => import('../components/FeatureGrid'), {
 const ThemeModal = dynamic(() => import('../components/ThemeModal'), { ssr: false });
 
 export default function HomePage() {
-  const [isClient, setIsClient] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { status } = useAuth();
+  const isLoggedIn = status === "authenticated";
   const [blobOpacity, setBlobOpacity] = useState(0);
 
   const blobRef = useRef<HTMLDivElement | null>(null);
@@ -25,23 +26,20 @@ export default function HomePage() {
   const isAnimating = useRef(false);
 
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState("default");
+  const [currentTheme, setCurrentTheme] = useState(() =>
+    typeof window === "undefined"
+      ? "default"
+      : localStorage.getItem("flowstudy_theme") || "default",
+  );
 
   useEffect(() => {
-    setIsClient(true);
-    const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-    setIsLoggedIn(!!token);
-
-    const activeTheme = localStorage.getItem('flowstudy_theme') || 'default';
-    setCurrentTheme(activeTheme);
-    document.documentElement.setAttribute('data-theme', activeTheme);
-  }, []);
+    document.documentElement.setAttribute('data-theme', currentTheme);
+  }, [currentTheme]);
 
   useEffect(() => {
-    if (!isClient) return;
-
     const hasMouse = window.matchMedia("(pointer: fine)").matches;
-    if (!hasMouse) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!hasMouse || reducedMotion) return;
 
     let isFirstMove = true;
 
@@ -92,7 +90,7 @@ export default function HomePage() {
       window.removeEventListener("mousemove", onMove);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isClient]);
+  }, []);
 
   const handleSaveTheme = () => {
     localStorage.setItem('flowstudy_theme', currentTheme);
@@ -101,9 +99,8 @@ export default function HomePage() {
   };
 
   return (
-    <div className="h-screen overflow-y-auto overflow-x-hidden custom-scrollbar bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
-      {isClient && (
-        <div
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main text-theme-text font-sans relative transition-colors duration-500">
+      <div
           ref={blobRef}
           className="pointer-events-none fixed z-30 hidden md:block"
           style={{
@@ -117,7 +114,6 @@ export default function HomePage() {
             willChange: 'transform',
           }}
         />
-      )}
 
       <div className="theme-effect-bg"></div>
       <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-theme-primary/10 rounded-full blur-[120px] pointer-events-none z-0 transition-colors duration-500"></div>
@@ -170,6 +166,7 @@ export default function HomePage() {
       </main>
 
       <button
+        type="button"
         onClick={() => setIsThemeModalOpen(true)}
         className="fixed bottom-6 left-6 z-[60] p-3 md:p-4 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary !rounded-full shadow-2xl active:scale-95 group flex items-center gap-3 animate-fade-in-up"
         aria-label="Customize Application Appearance"

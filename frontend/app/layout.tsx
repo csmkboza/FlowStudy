@@ -4,7 +4,10 @@ import "./globals.css";
 import { FlowSoundProvider } from "../lib/FlowSoundContext";
 import GlobalToast from "../components/GlobalToast";
 import TelemetryInit from "../components/TelemetryInit";
+import AuthBoundary from "../components/AuthBoundary";
+import { AuthProvider } from "../lib/AuthContext";
 import { Caveat } from 'next/font/google';
+import { createPageMetadata, SITE_NAME, SITE_URL } from "../lib/metadata";
 
 const caveat = Caveat({ 
   subsets: ['latin'], 
@@ -13,35 +16,33 @@ const caveat = Caveat({
   display: 'swap' 
 });
 
+const homeMetadata = createPageMetadata({
+  title: "Flow State Unveiled",
+  description: "Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.",
+  path: "/",
+  publicPage: true,
+});
+
 export const metadata: Metadata = {
+  ...homeMetadata,
   title: {
     template: '%s | FlowStudy',
     default: 'FlowStudy | Flow State Unveiled',
   },
-  description: 'Stop drowning in static PDFs and scattered portals. Unify your university timetable, test your knowledge in the AI Arena, and earn XP for every module you master.',
+  applicationName: SITE_NAME,
   keywords: ['student dashboard', 'university timetable', 'gamified study', 'study tracker', 'pomodoro timer', 'academic workflow', 'UK university'],
   authors: [{ name: 'Kazım Güneş Bozan' }],
-  metadataBase: new URL('https://flowstudy.co.uk'),
-  openGraph: {
-    title: 'FlowStudy',
-    description: 'Level up your Academic Workflow with AI study guidance, Kanban assignments, and gamified challenges.',
-    url: 'https://flowstudy.co.uk',
-    siteName: 'FlowStudy',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-      },
-    ],
-    locale: 'en_GB',
-    type: 'website',
+  creator: 'Kazım Güneş Bozan',
+  publisher: SITE_NAME,
+  metadataBase: SITE_URL,
+  manifest: "/manifest.json",
+  icons: {
+    apple: "/icon-192x192.png",
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'FlowStudy',
-    description: 'Gamified academic command center for UK university students.',
-    images: ['/og-image.png'],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: SITE_NAME,
   },
 };
 
@@ -65,14 +66,6 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <link rel="icon" href="/favicon.ico" />
-        <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/icon-192x192.png" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta
-          name="apple-mobile-web-app-status-bar-style"
-          content="black-translucent"
-        />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -86,12 +79,14 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="bg-theme-main text-theme-text antialiased selection:bg-theme-primary/30 min-h-screen">
-        <TelemetryInit /> 
-        <FlowSoundProvider>
-          {children}
-          <GlobalToast />
-        </FlowSoundProvider>
+      <body className="bg-theme-main text-theme-text antialiased selection:bg-theme-primary/30 min-h-dvh">
+        <AuthProvider>
+          <TelemetryInit /> 
+          <FlowSoundProvider>
+            <AuthBoundary>{children}</AuthBoundary>
+            <GlobalToast />
+          </FlowSoundProvider>
+        </AuthProvider>
       </body>
     </html>
   );

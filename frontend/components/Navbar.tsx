@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import SettingsModal, { isValidIcsLink } from "./SettingsModal";
+import AccessibleDialog from "./AccessibleDialog";
 import { useFlowSound } from "../lib/FlowSoundContext";
+import { useAuth } from "../lib/AuthContext";
+import { apiFetch, logout } from "../lib/api";
 
 const ThemeModal = dynamic(() => import('./ThemeModal'), { ssr: false });
 
@@ -15,7 +18,6 @@ type NavbarProps = {
 };
 
 export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {}) {
-  const router = useRouter();
   const pathname = usePathname();
 
   const [isNavOpen, setIsNavOpen] = useState(false);
@@ -31,15 +33,8 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   const { isPlaying, isMuted, volume, togglePlayback, toggleMute, setVolume, refreshStream } = useFlowSound();
-
-  const isLoggedIn = useSyncExternalStore(
-    (callback) => {
-      window.addEventListener("storage", callback);
-      return () => window.removeEventListener("storage", callback);
-    },
-    () => (typeof window === "undefined" ? false : !!localStorage.getItem("flowstudy_token")),
-    () => false
-  );
+  const { status } = useAuth();
+  const isLoggedIn = status === "authenticated";
 
   const currentTheme = useSyncExternalStore(
     (callback) => {
@@ -50,34 +45,26 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
     () => "default"
   );
 
-  useEffect(() => {
-    if (isThemeModalOpen) {
-      setStagedTheme(currentTheme);
-    }
-  }, [isThemeModalOpen, currentTheme]);
+  const openThemeModal = () => {
+    setStagedTheme(currentTheme);
+    setIsThemeModalOpen(true);
+  };
 
-  const handleLogout = () => {
-    localStorage.removeItem("flowstudy_token");
-    localStorage.removeItem("token");
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("flowstudy_dashboard");
-    sessionStorage.removeItem("flowstudy_triage_done");
+  const handleLogout = async () => {
     setIsNavOpen(false);
-    router.push("/login");
+    await logout("/login");
   };
 
   const handleSaveTheme = async () => {
     try {
-      const token = localStorage.getItem("flowstudy_token");
-      
       localStorage.setItem('flowstudy_theme', stagedTheme);
       document.documentElement.setAttribute('data-theme', stagedTheme);
       window.dispatchEvent(new Event("storage"));
 
-      if (token) {
-        await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings`, {
+      if (isLoggedIn) {
+        await apiFetch("/api/v1/users/settings", {
           method: "PUT",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ theme: stagedTheme })
         });
       }
@@ -121,14 +108,10 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
     setSaveSuccess(false);
 
     try {
-      const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      if (!token) return;
-
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings/ics-links`, {
+      const response = await apiFetch("/api/v1/users/settings/ics-links", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
         },
         body: JSON.stringify({
           canvas_ics_url: canvasUrl.trim() !== "" ? canvasUrl.trim() : null,
@@ -161,7 +144,8 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
   const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, targetPath: string) => {
     if (pathname === targetPath || (targetPath === "/" && pathname === "/")) {
       e.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
       setIsNavOpen(false);
     } else {
       setIsNavOpen(false);
@@ -172,13 +156,15 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
     <>
       <nav className="max-w-7xl w-full mx-auto px-6 py-6 flex justify-between items-center relative z-40 shrink-0">
         <div className="flex items-center">
-          <div className={`transition-all duration-500 overflow-hidden flex items-center ${isLoggedIn ? 'w-12 opacity-100' : 'w-0 opacity-0'}`}>
-            <button onClick={() => setIsNavOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text shadow-sm active:scale-95 !rounded-xl shrink-0" aria-label="Open navigation menu">
+          {isLoggedIn && (
+          <div className="w-12 flex items-center">
+            <button type="button" onClick={() => setIsNavOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-text shadow-sm active:scale-95 !rounded-xl shrink-0" aria-label="Open navigation menu">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
           </div>
+          )}
           <Link href={isLoggedIn ? "/dashboard" : "/"} onClick={(e) => handleSmoothScroll(e, isLoggedIn ? "/dashboard" : "/")} title="Return to Home" style={{ fontFamily: 'var(--font-caveat), cursive' }} className="text-3xl md:text-4xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight hover:scale-105 transition-transform cursor-pointer">
-            FlowStudy⠀
+            FlowStudy
           </Link>
         </div>
 
@@ -224,12 +210,12 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
             ) : (
               <>
                 {pathname === "/" && (
-                  <button onClick={togglePlayback} className={`md:hidden p-2.5 glass-panel hover:brightness-110 transition-all !rounded-xl shrink-0 flex items-center justify-center ${isPlaying ? 'text-theme-primary border-theme-primary/50 shadow-[0_0_15px_rgba(var(--primary-color),0.2)]' : 'text-theme-muted hover:text-theme-primary hover:border-theme-primary/50'}`} aria-label="Toggle Music" title={isPlaying ? "Pause FlowSound" : "Play FlowSound"}>
+                  <button type="button" onClick={togglePlayback} className={`md:hidden p-2.5 glass-panel hover:brightness-110 transition-all !rounded-xl shrink-0 flex items-center justify-center ${isPlaying ? 'text-theme-primary border-theme-primary/50 shadow-[0_0_15px_rgba(var(--primary-color),0.2)]' : 'text-theme-muted hover:text-theme-primary hover:border-theme-primary/50'}`} aria-label={isPlaying ? "Pause FlowSound" : "Play FlowSound"} title={isPlaying ? "Pause FlowSound" : "Play FlowSound"}>
                     {isPlaying ? <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" /></svg> : <svg className="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>}
                   </button>
                 )}
 
-                <button onClick={handleOpenSettings} className="relative p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Open Settings" title="Settings">
+                <button type="button" onClick={handleOpenSettings} className="relative p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Open settings" title="Settings">
                   {syncRequired && (
                     <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
@@ -240,7 +226,7 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
                 </button>
 
                 {!(isLoggedIn && pathname === "/") && (
-                  <button onClick={() => setIsThemeModalOpen(true)} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Customize Appearance" title="Customize Appearance">
+                  <button type="button" onClick={openThemeModal} className="p-2.5 glass-panel hover:brightness-110 transition-all text-theme-muted hover:text-theme-primary hover:border-theme-primary/50 !rounded-xl shrink-0" aria-label="Customize appearance" title="Customize Appearance">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
                   </button>
                 )}
@@ -251,16 +237,20 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
       </nav>
 
       {isNavOpen && (
-        <div className="fixed inset-0 z-[70] flex justify-start bg-black/60 backdrop-blur-sm transition-opacity" onClick={() => setIsNavOpen(false)}>
-          <div className="w-72 h-full glass-panel !rounded-none !border-y-0 !border-l-0 p-6 relative flex flex-col animate-[slideIn_0.2s_ease-out]" onClick={(e) => e.stopPropagation()}>
+        <AccessibleDialog
+          labelledBy="navigation-dialog-title"
+          onClose={() => setIsNavOpen(false)}
+          overlayClassName="fixed inset-0 z-[70] flex justify-start bg-black/60 backdrop-blur-sm transition-opacity"
+          className="w-72 h-full glass-panel !rounded-none !border-y-0 !border-l-0 p-6 relative flex flex-col animate-[slideIn_0.2s_ease-out]"
+        >
             <div className="flex items-center justify-between mb-10">
-              <h2 className="text-xl font-extrabold text-theme-text">Menu</h2>
-              <button onClick={() => setIsNavOpen(false)} className="p-2 glass-panel hover:brightness-110 !rounded-lg text-theme-muted hover:text-theme-text transition-colors">
+              <h2 id="navigation-dialog-title" className="text-xl font-extrabold text-theme-text">Menu</h2>
+              <button type="button" onClick={() => setIsNavOpen(false)} aria-label="Close navigation menu" className="p-2 glass-panel hover:brightness-110 !rounded-lg text-theme-muted hover:text-theme-text transition-colors">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
 
-            <nav className="flex flex-col gap-2 flex-1">
+            <nav aria-label="Primary navigation" className="flex flex-col gap-2 flex-1">
               {[
                 { path: "/dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6", label: "Dashboard" },
                 { path: "/assignments", icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01", label: "Kanban Board" },
@@ -285,11 +275,11 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
             </nav>
 
             <div className="mt-auto flex flex-col gap-2 border-t border-theme-border pt-4 pb-2 px-4">
-              <button onClick={() => { setIsNavOpen(false); setTimeout(() => setIsThemeModalOpen(true), 120); }} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-theme-text hover:bg-black/20 rounded-xl transition-all w-full text-left border border-transparent hover:border-theme-border">
+              <button type="button" onClick={() => { setIsNavOpen(false); setTimeout(openThemeModal, 120); }} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-theme-text hover:bg-black/20 rounded-xl transition-all w-full text-left border border-transparent hover:border-theme-border">
                 <svg className="w-5 h-5 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>
                 Appearance
               </button>
-              <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-red-500 hover:bg-red-500/10 rounded-xl transition-all w-full text-left border border-transparent hover:border-red-500/30">
+              <button type="button" onClick={handleLogout} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-red-500 hover:bg-red-500/10 rounded-xl transition-all w-full text-left border border-transparent hover:border-red-500/30">
                 <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
                 Sign Out
               </button>
@@ -306,8 +296,7 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
                 </a>
               </div>
             </div>
-          </div>
-        </div>
+        </AccessibleDialog>
       )}
 
       {isThemeModalOpen && (

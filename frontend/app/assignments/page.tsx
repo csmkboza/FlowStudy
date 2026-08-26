@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "../../components/Navbar";
 import { trackEvent } from "../../lib/telemetry";
+import { apiFetch } from "../../lib/api";
+import PageStatus from "../../components/PageStatus";
 
 type AssignmentTask = {
   id: string;
@@ -32,12 +33,30 @@ const COLUMNS = [
 ];
 
 export default function AssignmentsKanbanPage() {
-  const router = useRouter();
-  const [tasks, setTasks] = useState<AssignmentTask[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [tasks, setTasks] = useState<AssignmentTask[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return JSON.parse(localStorage.getItem("flowstudy_tasks") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [isLoading, setIsLoading] = useState(() =>
+    typeof window === "undefined" || !localStorage.getItem("flowstudy_tasks")
+  );
   const [error, setError] = useState("");
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
-  const [hasSyncedFeeds, setHasSyncedFeeds] = useState(false);
+  const [hasSyncedFeeds, setHasSyncedFeeds] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const dashboard = JSON.parse(
+        localStorage.getItem("flowstudy_dashboard") || "null",
+      );
+      return Boolean(dashboard?.canvas_linked && dashboard?.timetable_linked);
+    } catch {
+      return false;
+    }
+  });
 
   const hasFetched = useRef(false);
 
@@ -45,33 +64,9 @@ export default function AssignmentsKanbanPage() {
     if (hasFetched.current) return;
     hasFetched.current = true;
 
-    const cachedTasks = localStorage.getItem("flowstudy_tasks");
-    const cachedDashboard = localStorage.getItem("flowstudy_dashboard");
-    if (cachedTasks) {
-      try {
-        setTasks(JSON.parse(cachedTasks));
-        setIsLoading(false);
-      } catch(e) {}
-    }
-
-    if (cachedDashboard) {
-      try {
-        const dashboard = JSON.parse(cachedDashboard);
-        setHasSyncedFeeds(Boolean(dashboard?.canvas_linked && dashboard?.timetable_linked));
-      } catch (e) {}
-    }
-
     const fetchLiveAssignments = async () => {
       try {
-        const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-        if (!token) {
-          router.push("/login");
-          return;
-        }
-
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/assignments/live`, {
-          headers: { "Authorization": `Bearer ${token}` }
-        });
+        const response = await apiFetch("/api/v1/dashboard/assignments/live");
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => null);
@@ -98,7 +93,7 @@ export default function AssignmentsKanbanPage() {
     };
 
     fetchLiveAssignments();
-  }, [router]);
+  }, []);
 
   const handleDragStart = (e: React.DragEvent, id: string) => {
     setDraggedTaskId(id);
@@ -133,38 +128,48 @@ export default function AssignmentsKanbanPage() {
     );
     setDraggedTaskId(null);
 
-    if (movedTask && oldStatus !== columnId) {
-      trackEvent("task_status_changed", { 
-        assignment_id: targetTaskId, 
-        old_status: oldStatus, 
-        new_status: columnId,
-        course: movedTask.course
-      });
-
-      if (columnId === "completed" && movedTask.dueDate) {
-        const daysUntilDeadline = Math.ceil(
-          (new Date(movedTask.dueDate).getTime() - new Date().getTime()) / (1000 * 3600 * 24)
-        );
-        trackEvent("task_completed", { 
-          assignment_id: targetTaskId, 
-          days_until_deadline: daysUntilDeadline,
-          course: movedTask.course
-        });
-      }
-    }
-
     try {
-      const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/dashboard/assignments/${targetTaskId}/status`, {
+      const response = await apiFetch(`/api/v1/dashboard/assignments/${targetTaskId}/status`, {
         method: "PATCH",
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({ status: columnId })
       });
+      if (!response.ok) throw new Error(`Server error: ${response.status}`);
+
+      const updatedTasks = tasks.map(task =>
+        task.id === targetTaskId ? { ...task, status: columnId } : task
+      );
+      localStorage.setItem("flowstudy_tasks", JSON.stringify(updatedTasks));
+
+      if (movedTask && oldStatus !== columnId) {
+        trackEvent("task_status_changed", {
+          assignment_id: targetTaskId,
+          old_status: oldStatus,
+          new_status: columnId,
+          course: movedTask.course
+        });
+
+        if (columnId === "completed" && movedTask.dueDate) {
+          const daysUntilDeadline = Math.ceil(
+            (new Date(movedTask.dueDate).getTime() - new Date().getTime()) / (1000 * 3600 * 24)
+          );
+          trackEvent("task_completed", {
+            assignment_id: targetTaskId,
+            days_until_deadline: daysUntilDeadline,
+            course: movedTask.course
+          });
+        }
+      }
     } catch (err) {
       console.error("Failed to persist task status drop:", err);
+      setTasks(prevTasks =>
+        prevTasks.map(task =>
+          task.id === targetTaskId ? { ...task, status: oldStatus ?? "todo" } : task
+        )
+      );
+      setError("Your assignment status could not be saved. Please try again.");
     }
   };
 
@@ -181,53 +186,49 @@ export default function AssignmentsKanbanPage() {
   const renderContent = () => {
     if (isLoading) {
       return (
-        <div className="flex-1 flex flex-col items-center justify-center space-y-5 animate-fade-in-up">
-          <div className="relative flex items-center justify-center">
-            <div className="absolute inset-0 rounded-full bg-theme-primary/20 blur-2xl animate-pulse"></div>
-            <div className="w-14 h-14 rounded-full border-4 border-theme-primary/25 border-t-theme-primary animate-spin shadow-xp-glow"></div>
-          </div>
-          <p className="text-theme-muted font-medium tracking-wide animate-pulse">Syncing with LMS...</p>
-        </div>
+        <PageStatus
+          variant="loading"
+          title="Syncing assignments"
+          message="Checking your connected LMS for the latest deadlines…"
+          headingLevel="h2"
+        />
       );
     }
 
     if (error) {
       return (
-        <div className="flex-1 flex items-center justify-center p-6 animate-fade-in-up">
-          <div className="max-w-md w-full p-8 glass-panel !bg-red-500/10 !border-red-500/30 text-center">
-            <svg className="w-12 h-12 text-red-500 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <p className="text-red-400 mb-6 font-medium leading-relaxed drop-shadow-sm">{error}</p>
+        <PageStatus
+          variant="error"
+          title="Assignments could not sync"
+          message={error}
+          headingLevel="h2"
+          action={
             <Link href="/dashboard?openSettings=1" className="inline-block text-sm font-bold text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-6 py-3 rounded-xl transition-colors active:scale-95">
               Configure LMS Settings
             </Link>
-          </div>
-        </div>
+          }
+        />
       );
     }
 
     if (tasks.length === 0 && !hasSyncedFeeds) {
       return (
-        <div className="flex-1 flex flex-col items-center justify-center p-6 animate-fade-in-up">
-          <div className="max-w-md w-full p-10 glass-panel text-center">
-            <div className="w-16 h-16 bg-theme-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-6 border border-theme-primary/20 shadow-inner">
-              <svg className="w-8 h-8 text-theme-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-              </svg>
-            </div>
-            <h2 className="text-2xl font-bold text-theme-text mb-3">No Assignments Found</h2>
-            <p className="text-theme-muted text-sm leading-relaxed mb-8">We couldn't find any assignments. Make sure you've added your valid LMS (e.g., Canvas, Blackboard, Moodle) ICS link in the Dashboard settings.</p>
+        <PageStatus
+          variant="empty"
+          title="No assignments found"
+          message="Add a valid LMS calendar feed in Settings, then return here to sync your work."
+          headingLevel="h2"
+          action={
             <Link href="/dashboard?openSettings=1" className="w-full block px-5 py-3 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all active:scale-95">
               Open Settings
             </Link>
-          </div>
-        </div>
+          }
+        />
       );
     }
 
     return (
-      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 h-full pb-6 animate-fade-in-up">
+      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 pb-6 animate-fade-in-up">
         {COLUMNS.map(column => (
           <div
             key={column.id}
@@ -248,7 +249,7 @@ export default function AssignmentsKanbanPage() {
                     <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-theme-border bg-white/5 text-[9px] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                       i
                     </span>
-                    <span>Tell FlowMind, "change assignment status"</span>
+                    <span>{'Tell FlowMind, "change assignment status"'}</span>
                   </div>
                 </div>
                 <span className="text-xs font-bold bg-white/5 border border-theme-border px-2.5 py-1 rounded-md text-theme-text shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] shrink-0 mt-0.5">
@@ -258,7 +259,7 @@ export default function AssignmentsKanbanPage() {
             </div>
 
             {/* Column Body (Scrollable) */}
-            <div className="flex-1 p-4 overflow-y-auto custom-scrollbar space-y-4 relative min-h-[180px] md:min-h-0">
+            <div className="flex-1 p-4 space-y-4 relative min-h-[180px]">
               {tasks.filter(t => t.status === column.id).map(task => (
                 <div
                   key={task.id}
@@ -312,7 +313,7 @@ export default function AssignmentsKanbanPage() {
 
   // --- Main Page Wrapper ---
   return (
-    <div className="h-screen overflow-hidden flex flex-col custom-scrollbar bg-theme-main text-theme-text font-sans transition-colors duration-500 relative">
+    <div className="min-h-dvh overflow-x-hidden flex flex-col bg-theme-main text-theme-text font-sans transition-colors duration-500 relative">
       
       {/* Decorative Background Elements */}
       <div className="theme-effect-bg"></div>
@@ -332,9 +333,9 @@ export default function AssignmentsKanbanPage() {
       </header>
 
       {/* Dynamic Content Container */}
-      <div className="flex-1 overflow-y-auto p-6 md:p-8 relative z-10 flex flex-col">
+      <main className="flex-1 p-6 md:p-8 relative z-10 flex flex-col">
         {renderContent()}
-      </div>
+      </main>
     </div>
   );
 }

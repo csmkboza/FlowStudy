@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { DEGREE_TYPES, normalizeProgramCourse, PROGRAM_SUBJECTS } from "../../lib/programCourse";
 import { trackEvent } from "../../lib/telemetry";
+import { apiFetch } from "../../lib/api";
 
 type UniversityOption = {
   id: string;
@@ -39,16 +40,8 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     const fetchUniversities = async () => {
-      const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-      if (!token) {
-        router.push("/login");
-        return;
-      }
-
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/universities`, {
-          headers: { "Authorization": `Bearer ${token}` }
-        });
+        const response = await apiFetch("/api/v1/users/universities");
 
         if (!response.ok) throw new Error("Failed to load universities");
 
@@ -88,18 +81,14 @@ export default function OnboardingPage() {
   const handleCompleteSetup = async () => {
     if (!selectedUni || !degreeType || !courseName.trim()) return;
 
-    const token = localStorage.getItem("flowstudy_token") || localStorage.getItem("token") || localStorage.getItem("access_token");
-    if (!token) return;
-
     setIsSaving(true);
     setError("");
 
     try {
-      const uniRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me/university`, {
+      const uniRes = await apiFetch("/api/v1/users/me/university", {
         method: "PATCH",
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           university_name: selectedUni.name
@@ -111,11 +100,10 @@ export default function OnboardingPage() {
       const currentTheme = localStorage.getItem('flowstudy_theme') || 'default';
       const normalizedCourse = normalizeProgramCourse(degreeType, courseName);
       
-      const profileRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/settings`, {
+      const profileRes = await apiFetch("/api/v1/users/settings", {
         method: "PUT",
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({ 
           course: normalizedCourse,
@@ -138,7 +126,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="h-screen overflow-y-auto custom-scrollbar bg-theme-main flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-500">
+    <div className="min-h-dvh overflow-x-hidden bg-theme-main flex items-center justify-center p-4 relative transition-colors duration-500">
       
       <div className="theme-effect-bg"></div>
       
@@ -148,16 +136,16 @@ export default function OnboardingPage() {
       <div className="max-w-xl w-full glass-panel p-8 relative flex flex-col h-[750px] overflow-hidden animate-fade-in-up">
 
         <div className="relative z-10 mb-6 shrink-0 text-center md:text-left">
-          <h2 className="text-3xl font-extrabold text-theme-text tracking-tight mb-2">
+          <h1 className="text-3xl font-extrabold text-theme-text tracking-tight mb-2">
             Welcome to FlowStudy
-          </h2>
+          </h1>
           <p className="text-sm text-theme-muted font-medium">
             Let&apos;s construct your command center. Tell us what and where you study.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium shrink-0 flex items-start gap-3 animate-fade-in-up">
+          <div role="alert" className="mb-4 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-medium shrink-0 flex items-start gap-3 animate-fade-in-up">
             <svg className="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
             {error}
           </div>
@@ -170,9 +158,11 @@ export default function OnboardingPage() {
             
             {/* Degree Type Dropdown */}
             <div className="w-full sm:w-1/3">
-              <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Level</label>
+              <label htmlFor="onboarding-level" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Level</label>
               <div className="relative">
                 <select
+                  id="onboarding-level"
+                  name="level"
                   value={degreeType}
                   onChange={(e) => setDegreeType(e.target.value)}
                   className="w-full appearance-none bg-black/20 border border-theme-border rounded-xl px-4 py-3.5 pr-11 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner cursor-pointer"
@@ -202,8 +192,10 @@ export default function OnboardingPage() {
                 }
               }}
             >
-              <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Subject</label>
+              <label htmlFor="onboarding-subject" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">Subject</label>
               <input
+                id="onboarding-subject"
+                name="subject"
                 type="text"
                 required
                 value={courseName}
@@ -239,7 +231,7 @@ export default function OnboardingPage() {
           </div>
 
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            <label className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">University</label>
+            <label htmlFor="university-search" className="block text-xs font-bold text-theme-muted uppercase tracking-wider mb-2">University</label>
             
             {/* Search Bar */}
             <div className="relative mb-3 shrink-0">
@@ -249,7 +241,10 @@ export default function OnboardingPage() {
                 </svg>
               </div>
               <input
+                id="university-search"
+                name="university-search"
                 type="text"
+                autoComplete="off"
                 className="w-full bg-black/20 border border-theme-border rounded-xl pl-11 pr-4 py-3 text-sm text-theme-text placeholder-gray-500 focus:outline-none focus:border-theme-primary focus:ring-1 focus:ring-theme-primary transition-all shadow-inner"
                 placeholder="Search for your university..."
                 value={searchQuery}
@@ -260,13 +255,15 @@ export default function OnboardingPage() {
             {/* Scrollable Selection List */}
             <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-2 space-y-2 custom-scrollbar border border-theme-border rounded-xl p-2 bg-black/10 shadow-inner">
               {isLoading ? (
-                <div className="flex justify-center items-center h-full">
+                <div className="flex justify-center items-center h-full" role="status" aria-label="Loading universities">
                   <div className="animate-spin rounded-full h-8 w-8 border-2 border-theme-primary/30 border-t-theme-primary"></div>
                 </div>
               ) : (
                 filteredUniversities.map((uni) => (
                   <button
+                    type="button"
                     key={uni.id || uni.name}
+                    aria-pressed={selectedUni?.name === uni.name}
                     onClick={() => setSelectedUni(uni)}
                     className={`w-full text-left px-5 py-4 rounded-xl border transition-all duration-200 active:scale-[0.98] ${selectedUni?.name === uni.name
                       ? "bg-theme-primary/20 border-theme-primary/50 shadow-xp-glow"
@@ -293,6 +290,7 @@ export default function OnboardingPage() {
         {/* Footer Action */}
         <div className="relative z-10 mt-6 pt-6 border-t border-theme-border shrink-0">
           <button
+            type="button"
             onClick={handleCompleteSetup}
             disabled={!selectedUni || !degreeType || !courseName.trim() || isSaving}
             className="w-full py-4 bg-theme-primary hover:opacity-90 text-[var(--btn-text)] text-sm font-bold rounded-xl shadow-xp-glow transition-all disabled:opacity-50 disabled:grayscale active:scale-[0.98] flex justify-center items-center gap-2"
