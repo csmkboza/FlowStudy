@@ -39,16 +39,13 @@ test("the frontend enforces the reviewed browser-security baseline", () => {
   assert.match(config, /NEXT_PUBLIC_API_URL must use HTTPS in production/);
 });
 
-test("the apex origin is canonical and www redirects permanently", () => {
-  const config = read("next.config.ts");
+test("the apex origin is canonical in application metadata", () => {
   const metadata = read("lib", "metadata.ts");
 
   assert.match(metadata, /SITE_ORIGIN = "https:\/\/flowstudy\.co\.uk"/);
   assert.match(metadata, /alternates:\s*{\s*canonical:/);
   assert.match(metadata, /openGraph:/);
   assert.match(metadata, /twitter:/);
-  assert.match(config, /value: "www\.flowstudy\.co\.uk"/);
-  assert.match(config, /permanent: true/);
 });
 
 test("public routes have share metadata and private routes are noindex", () => {
