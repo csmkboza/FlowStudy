@@ -7,7 +7,6 @@ const isLocalBrowserTest =
   process.env.NEXT_PUBLIC_API_URL === "https://api.flowstudy.test";
 const usesProductionTransport =
   isProduction && !isLocalBrowserTest;
-const canonicalOrigin = "https://flowstudy.co.uk";
 
 function configuredApiOrigin(): string | null {
   const configuredUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
