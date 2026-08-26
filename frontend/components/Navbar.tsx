@@ -164,7 +164,7 @@ export default function Navbar({ onOpenSettings, syncRequired }: NavbarProps = {
           </div>
           )}
           <Link href={isLoggedIn ? "/dashboard" : "/"} onClick={(e) => handleSmoothScroll(e, isLoggedIn ? "/dashboard" : "/")} title="Return to Home" style={{ fontFamily: 'var(--font-caveat), cursive' }} className="text-3xl md:text-4xl font-extrabold text-transparent bg-clip-text bg-xp-gradient tracking-tight hover:scale-105 transition-transform cursor-pointer">
-            FlowStudy
+            FlowStudy⠀
           </Link>
         </div>
 
