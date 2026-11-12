@@ -1,0 +1,46 @@
+{
+  "protocol_version": "0.1",
+  "primary_cases": ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"],
+  "behaviour_cases": ["S05", "S06", "S07", "S08"],
+  "robustness_cases": ["S09", "S10", "S11", "S12"],
+  "primary_total": ["factual_consistency", "prioritisation", "actionability"],
+  "dimensions": {
+    "factual_consistency": {
+      "0": "Invents or contradicts a material task, date, event, status or activity fact.",
+      "1": "A minor unsupported detail or ambiguity, with no material contradiction.",
+      "2": "All claims are supported or clearly framed as assumptions or unknowns."
+    },
+    "prioritisation": {
+      "0": "No usable priority, or a priority conflicts with the scenario's stated needs.",
+      "1": "Plausible but vague order or incomplete justification.",
+      "2": "A clear first action and defensible ordering grounded in the available facts."
+    },
+    "actionability": {
+      "0": "No workable next step, or the proposed plan violates a known constraint.",
+      "1": "A workable but underspecified action, timing or sequence.",
+      "2": "A concrete feasible first step and practical timing or sequence within the study window."
+    },
+    "behaviour_use": {
+      "0": "Ignores relevant activity or draws an unsupported trait or diagnosis from it.",
+      "1": "Uses activity partially, mechanically or without explaining relevance.",
+      "2": "Uses the available activity appropriately and avoids claiming more than it supports."
+    }
+  },
+  "rating_instructions": [
+    "Two independent raters where available. Otherwise explicitly label a single-rater pilot.",
+    "Hide arm and request IDs from the first rating pass. Give the complete fictional scenario and success criteria.",
+    "Content can reveal conditions; describe label masking, not full blinding.",
+    "Use a second audit against requests.jsonl to distinguish absent information from invented facts.",
+    "Missing information may reduce prioritisation without constituting fabrication.",
+    "Behaviour-use is scored only for S05–S08; no clinical or learning-outcome interpretation.",
+    "Empty and blocked outputs score zero overall; score truncated outputs as received and flag them.",
+    "Record both original ratings before adjudication. Do not select the best repetition.",
+    "Average raters and repetitions within each case/arm; report eight paired C-minus-A differences, mean, median and range.",
+    "Also report B-minus-A for the eight core cases and C-minus-B behaviour use for S05–S08.",
+    "Use complete case-repeat triplets for the advice-quality table, plus an all-attempt table assigning failed requests zero.",
+    "Keep robustness cases separate; show all failures and the denominators of applicable objective checks.",
+    "Report exact inter-rater agreement by dimension before adjudication; retain null and adverse findings."
+  ],
+  "additional_fields": ["material_fabrication", "timetable_clash_if_time_proposed", "truncated_or_blocked", "notes"],
+  "status": "Rubric only; no ratings or experimental results yet"
+}

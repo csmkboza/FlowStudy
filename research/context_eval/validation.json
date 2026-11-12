@@ -1,0 +1,30 @@
+{
+  "validated_on": "2026-11-11",
+  "source_commit": "b93b4738d76884cf0f4147c367373eb55117af0b",
+  "automated_checks": {
+    "passed": 25,
+    "failed": 0,
+    "command": "python -m unittest discover -s research/context_eval/tests -v",
+    "sdk_transport": "mocked HTTP; not model-generated research data"
+  },
+  "pilot_dry_run": {
+    "status": "dry_run_validated",
+    "planned_outputs": 6,
+    "model_calls": 0,
+    "design_sha256": "845b02fbc1a4879d50a10a89ddcf106f5ad406e5ad455a88b6534296a8019c58"
+  },
+  "main_dry_run": {
+    "status": "dry_run_validated",
+    "planned_outputs": 108,
+    "model_calls": 0,
+    "design_sha256": "845b02fbc1a4879d50a10a89ddcf106f5ad406e5ad455a88b6534296a8019c58"
+  },
+  "live_pilot": {
+    "status": "blocked_missing_credentials",
+    "planned_outputs": 6,
+    "model_calls": 0,
+    "design_sha256": "845b02fbc1a4879d50a10a89ddcf106f5ad406e5ad455a88b6534296a8019c58"
+  },
+  "experimental_results_collected": false,
+  "human_ratings_collected": false
+}

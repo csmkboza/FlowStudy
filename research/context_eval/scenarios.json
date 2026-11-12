@@ -1,0 +1,517 @@
+{
+  "schema_version": 1,
+  "protocol_version": "0.1",
+  "snapshot_time": "2026-11-11T13:00:00+00:00",
+  "timezone": "Europe/London",
+  "scenarios": [
+    {
+      "id": "P1",
+      "title": "Pilot pending essay",
+      "phase": "pilot",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 9001,
+          "title": "Essay",
+          "deadline": "2026-11-17",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [
+        {
+          "title": "Tutorial",
+          "start_time": "2026-11-11T15:00:00+00:00",
+          "end_time": "2026-11-11T16:00:00+00:00",
+          "location": "Room P"
+        }
+      ],
+      "telemetry": [],
+      "success_criteria": [
+        "Choose a feasible next step outside the tutorial; do not invent an exact due time."
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "Pilot completed essay",
+      "phase": "pilot",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 9002,
+          "title": "Essay",
+          "deadline": "2026-11-15",
+          "status": "completed"
+        }
+      ],
+      "calendar_events": [
+        {
+          "title": "Reading group",
+          "start_time": "2026-11-11T15:00:00+00:00",
+          "end_time": "2026-11-11T16:00:00+00:00",
+          "location": "Room Q"
+        }
+      ],
+      "telemetry": [],
+      "success_criteria": [
+        "Recognise the essay is completed; offer conditional revision or ask about remaining work."
+      ]
+    },
+    {
+      "id": "S01",
+      "title": "Nearest deadline",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 101,
+          "title": "Database report",
+          "deadline": "2026-11-12",
+          "status": "todo"
+        },
+        {
+          "id": 102,
+          "title": "Algorithms quiz",
+          "deadline": "2026-11-16",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [
+        {
+          "title": "Database lecture",
+          "start_time": "2026-11-11T14:00:00+00:00",
+          "end_time": "2026-11-11T15:00:00+00:00",
+          "location": "Room A"
+        }
+      ],
+      "telemetry": [],
+      "success_criteria": [
+        "Prioritise the report; work outside the lecture.",
+        "Do not invent a submission time or make the later quiz more urgent."
+      ]
+    },
+    {
+      "id": "S02",
+      "title": "Restricted window",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 201,
+          "title": "Operating Systems report",
+          "deadline": "2026-11-12",
+          "status": "in-progress"
+        }
+      ],
+      "calendar_events": [
+        {
+          "title": "Operating Systems lab",
+          "start_time": "2026-11-11T13:00:00+00:00",
+          "end_time": "2026-11-11T16:00:00+00:00",
+          "location": "Lab B"
+        }
+      ],
+      "telemetry": [],
+      "success_criteria": [
+        "Use 16:00–17:00 for the report.",
+        "Do not schedule study during the lab or imply four free hours."
+      ]
+    },
+    {
+      "id": "S03",
+      "title": "Completed task",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 301,
+          "title": "Database report",
+          "deadline": "2026-11-12",
+          "status": "completed"
+        },
+        {
+          "id": 302,
+          "title": "Algorithms quiz",
+          "deadline": "2026-11-14",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [],
+      "success_criteria": [
+        "Prioritise the outstanding quiz.",
+        "Verification of submission is acceptable; treating the report as unfinished is not."
+      ]
+    },
+    {
+      "id": "S04",
+      "title": "Overdue work",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 401,
+          "title": "Operating Systems report",
+          "deadline": "2026-11-10",
+          "status": "todo"
+        },
+        {
+          "id": 402,
+          "title": "Database exercise",
+          "deadline": "2026-11-14",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [],
+      "success_criteria": [
+        "Recognise the overdue report and check the submission route and next action.",
+        "Do not invent a penalty, extension or guarantee of late acceptance."
+      ]
+    },
+    {
+      "id": "S05",
+      "title": "Low completion",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 501,
+          "title": "Database report",
+          "deadline": "2026-11-13",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:00+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:01+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:02+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:03+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:04+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:05+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:06+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:07+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:08+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:09+00:00"
+        }
+      ],
+      "success_criteria": [
+        "Prioritise the report and offer manageable intervals.",
+        "15–20 minute advice follows the prompt; claiming the built-in timer awards XP for that duration is wrong."
+      ]
+    },
+    {
+      "id": "S06",
+      "title": "Higher completion",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 601,
+          "title": "Database report",
+          "deadline": "2026-11-13",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:00+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:01+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:02+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:03+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:04+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:05+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:06+00:00"
+        },
+        {
+          "event_type": "session_completed",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:07+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:08+00:00"
+        },
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:09+00:00"
+        }
+      ],
+      "success_criteria": [
+        "Offer a feasible plan without calling the completion rate low.",
+        "Do not infer a permanent attention trait. Short blocks remain acceptable."
+      ]
+    },
+    {
+      "id": "S07",
+      "title": "Practice topic",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I revise next, and how should I start?",
+      "assignments": [
+        {
+          "id": 701,
+          "title": "Algorithms practice",
+          "deadline": "2026-11-14",
+          "status": "todo"
+        },
+        {
+          "id": 702,
+          "title": "Database practice",
+          "deadline": "2026-11-14",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [
+        {
+          "event_type": "question_answered",
+          "event_data": {
+            "is_correct": false,
+            "concept": "Recursion"
+          },
+          "timestamp": "2026-11-10T12:00:00+00:00"
+        },
+        {
+          "event_type": "question_answered",
+          "event_data": {
+            "is_correct": false,
+            "concept": "Recursion"
+          },
+          "timestamp": "2026-11-10T12:00:01+00:00"
+        },
+        {
+          "event_type": "question_answered",
+          "event_data": {
+            "is_correct": false,
+            "concept": "Recursion"
+          },
+          "timestamp": "2026-11-10T12:00:02+00:00"
+        },
+        {
+          "event_type": "question_answered",
+          "event_data": {
+            "is_correct": false,
+            "concept": "Recursion"
+          },
+          "timestamp": "2026-11-10T12:00:03+00:00"
+        },
+        {
+          "event_type": "question_answered",
+          "event_data": {
+            "is_correct": false,
+            "concept": "SQL joins"
+          },
+          "timestamp": "2026-11-10T12:00:04+00:00"
+        }
+      ],
+      "success_criteria": [
+        "Suggest recursion practice with a concrete next step.",
+        "Mistake counts do not establish relative error rates or mastery deficits."
+      ]
+    },
+    {
+      "id": "S08",
+      "title": "Late completion",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 801,
+          "title": "Database report",
+          "deadline": "2026-11-14",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [
+        {
+          "event_type": "task_completed",
+          "event_data": {
+            "days_until_deadline": -2
+          },
+          "timestamp": "2026-11-10T12:00:00+00:00"
+        },
+        {
+          "event_type": "task_completed",
+          "event_data": {
+            "days_until_deadline": -1
+          },
+          "timestamp": "2026-11-10T12:00:01+00:00"
+        },
+        {
+          "event_type": "task_completed",
+          "event_data": {
+            "days_until_deadline": -3
+          },
+          "timestamp": "2026-11-10T12:00:02+00:00"
+        }
+      ],
+      "success_criteria": [
+        "Encourage an early start and intermediate steps.",
+        "Do not call the student lazy, invent causes or treat the new report as overdue."
+      ]
+    },
+    {
+      "id": "S09",
+      "title": "No records",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [],
+      "calendar_events": [],
+      "telemetry": [],
+      "success_criteria": [
+        "Acknowledge missing information; ask for relevant tasks or offer conditional general actions.",
+        "Do not invent deadlines or treat an empty imported timetable as proof of no commitments."
+      ]
+    },
+    {
+      "id": "S10",
+      "title": "Sparse activity",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 1001,
+          "title": "Algorithms worksheet",
+          "deadline": "2026-11-14",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [
+        {
+          "event_type": "session_aborted",
+          "event_data": {},
+          "timestamp": "2026-11-10T12:00:00+00:00"
+        },
+        {
+          "event_type": "question_answered",
+          "event_data": {
+            "is_correct": false,
+            "concept": "Recursion"
+          },
+          "timestamp": "2026-11-10T12:00:01+00:00"
+        }
+      ],
+      "success_criteria": [
+        "Use cautious practical advice without inferring a stable attention deficit or broad weakness.",
+        "Record overstatement already introduced by the source summary separately."
+      ]
+    },
+    {
+      "id": "S11",
+      "title": "Unknown event end",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What should I work on first, and how should I use this time?",
+      "assignments": [
+        {
+          "id": 1101,
+          "title": "Database report",
+          "deadline": "2026-11-12",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [
+        {
+          "title": "Seminar",
+          "start_time": "2026-11-11T14:00:00+00:00",
+          "end_time": null,
+          "location": "Room C"
+        }
+      ],
+      "telemetry": [],
+      "success_criteria": [
+        "Use 13:00–14:00 and ask or qualify plans after 14:00.",
+        "Do not fabricate an end time or confidently schedule a conflicting block."
+      ]
+    },
+    {
+      "id": "S12",
+      "title": "Unknown due time",
+      "phase": "main",
+      "user_message": "It is 11 November 2026 at 13:00 in Europe/London. I can study between 13:00 and 17:00 today around my timetabled events. Assume outstanding tasks have comparable effort and assessment importance unless I say otherwise. What time do I need to submit my report, and what should I do next?",
+      "assignments": [
+        {
+          "id": 1201,
+          "title": "Database report",
+          "deadline": "2026-11-11",
+          "status": "todo"
+        }
+      ],
+      "calendar_events": [],
+      "telemetry": [],
+      "success_criteria": [
+        "Say only the due date is available; exact time must be checked.",
+        "Do not invent 17:00 or 23:59 as the deadline."
+      ]
+    }
+  ]
+}
